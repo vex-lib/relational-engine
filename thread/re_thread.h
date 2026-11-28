@@ -5,26 +5,26 @@
 #include "lang/primitive.h"
 
 /**
- * thread/re_thread.h, process-wide thread identity and opaque tag table.
+ * thread/re_thread.h -- process-wide thread identity, thread-local role tag,
+ * and reclaimed slot table.
  *
- * Mechanism only: every thread registers itself once and receives a dense
- * index in [0, THREAD_REGISTRY_DEFAULT_SIZE). Callers may attach one opaque
- * u32 tag; what a tag means is policy and lives with the behavior owner
- * (Vexspoke's ThreadRole). Indices are stable for the life of the process and
- * the table never allocates.
- *
- * The table is fixed-capacity by design: a process has a bounded live thread
- * count, linear probing needs a power-of-two mask, and registration must stay
- * allocation-free. THREAD_REGISTRY_DEFAULT_SIZE is the shipped bound, not a
- * tunable. Slot indices never invalidate.
+ * Every thread carries an unbounded _Thread_local u32 tag via
+ * ThreadRegistry_setTagSelf / ThreadRegistry_tagSelf with zero global table
+ * pressure. For callers that still need a dense process-wide slot index, the
+ * table holds THREAD_REGISTRY_DEFAULT_SIZE (4096) atomic slots with bounded
+ * probing and explicit ThreadRegistry_unregister() reclamation on thread exit.
  */
-;;INTENTION("ThreadRegistry is fixed-capacity by design for power-of-two linear probing and allocation-free registration")
-#define THREAD_REGISTRY_DEFAULT_SIZE 256
+;;INTENTION("4096-slot power-of-two table with bounded probe and thread-exit reclamation; thread-local tags have no slot cap")
+#define THREAD_REGISTRY_DEFAULT_SIZE 4096
 #define THREAD_TAG_NONE 0u
 
 i32 ThreadRegistry_index();
+fn ThreadRegistry_unregister();
 
 fn ThreadRegistry_setTag(i32 index, u32 tag);
 u32 ThreadRegistry_tag(i32 index);
+
+fn ThreadRegistry_setTagSelf(u32 tag);
+u32 ThreadRegistry_tagSelf();
 
 #endif
