@@ -652,3 +652,47 @@ string string_appendIn(MemoryArena *arena, string a, string b)
     out[aLen + bLen] = '\0';
     return (string) out;
 }
+
+/**
+ * Concatenates 0-100 typed PrintArg values into a freshly allocated immutable string in Re_arena().
+ * @param args  array of typed PrintArg entries (may be nullptr when count == 0)
+ * @param count number of PrintArg entries
+ * @return newly allocated immutable string in Re_arena(), or nullptr on failure
+ */
+;;CONSTRUCTOR
+string string_catArgs(const PrintArg *args, bytes count)
+{
+    return string_catArgsIn(Re_arena(), args, count);
+}
+
+/**
+ * Concatenates 0-100 typed PrintArg values into a freshly allocated immutable string in arena.
+ * @param arena non-null backing MemoryArena
+ * @param args  array of typed PrintArg entries (may be nullptr when count == 0)
+ * @param count number of PrintArg entries
+ * @return newly allocated immutable string in arena, or nullptr on failure
+ */
+;;CONSTRUCTOR
+string string_catArgsIn(MemoryArena *arena, const PrintArg *args, bytes count)
+{
+    if (!arena) {
+        THROW("string_catArgsIn: arena is nullptr");
+        return nullptr;
+    }
+
+    if (!args || count == 0u)
+        return string_sliceIn(arena, "", 0u);
+
+    bytes len = Print_measureArgs(args, count);
+    if (len == ((bytes) -1)) {
+        THROW("string_catArgsIn: concatenated length overflow");
+        return nullptr;
+    }
+
+    utf8 *out = (utf8*) Memory_alloc(TYPE_STRING_ARRAY, arena, len + 1u);
+    if (!out)
+        return nullptr;
+
+    Print_concatArgs(out, len + 1u, args, count);
+    return (string) out;
+}

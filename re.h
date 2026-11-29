@@ -11,6 +11,7 @@
 #include "io/io.h"
 #include "nio/nio.h"
 #include "primitive/primitive.h"
+#include "reactive/reactive.h"
 #include "struct/struct.h"
 #include "substrate/substrate.h"
 #include "substrate/variable/variable.h"

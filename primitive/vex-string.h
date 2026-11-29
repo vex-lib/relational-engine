@@ -285,4 +285,26 @@ string string_append(string a, string b);
 ;;CONSTRUCTOR
 string string_appendIn(MemoryArena *arena, string a, string b);
 
+/**
+ * Concatenates 0-100 typed PrintArg values into a freshly allocated immutable string in Re_arena().
+ * @param args  array of typed PrintArg entries (may be nullptr when count == 0)
+ * @param count number of PrintArg entries
+ * @return newly allocated immutable string in Re_arena(), or nullptr on failure
+ */
+;;CONSTRUCTOR
+string string_catArgs(const PrintArg *args, bytes count);
+
+/**
+ * Concatenates 0-100 typed PrintArg values into a freshly allocated immutable string in arena.
+ * @param arena non-null backing MemoryArena
+ * @param args  array of typed PrintArg entries (may be nullptr when count == 0)
+ * @param count number of PrintArg entries
+ * @return newly allocated immutable string in arena, or nullptr on failure
+ */
+;;CONSTRUCTOR
+string string_catArgsIn(MemoryArena *arena, const PrintArg *args, bytes count);
+
+#define cat(...) string_catArgs(PRINT_ARGS(__VA_ARGS__), (bytes) PRINT_COUNT(__VA_ARGS__))
+#define catIn(arena, ...) string_catArgsIn((arena), PRINT_ARGS(__VA_ARGS__), (bytes) PRINT_COUNT(__VA_ARGS__))
+
 #endif
