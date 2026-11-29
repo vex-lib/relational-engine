@@ -471,7 +471,7 @@ bool File_delete(string path) {
  * STRUCT FIELDS (Mirroring io/file/file.h):
  * ----------------------------------------------------------------------------
  *   FilePtr {
- *     u8  *base;    // borrowed mapped-region base (;;WHAT("u8*")), never freed here
+ *     u8  *base;    // borrowed mapped-region base (;;WHAT(u8*)), never freed here
  *     u64 offset;   // byte offset into the region
  *     u64 length;   // byte length of this view
  *   }
