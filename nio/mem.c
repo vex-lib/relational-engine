@@ -284,6 +284,73 @@ bool Memory_free(any userPtr)
     return MemoryArena_free(a, userPtr);
 }
 
+/** Free a public object block in place: validates id against the block type, frees via the owning arena, then poisons the handle slots (pointer FREED, id 0). Null pointer is a clean no-op that still zeroes the id. */
+bool Memory_freeObject(u64 *idSlot, any *ptrSlot)
+{
+    if (!idSlot || !ptrSlot)
+        return false;
+
+    any userPtr = *ptrSlot;
+
+    if (!userPtr) {
+        *idSlot = 0;
+
+        return true;
+    }
+
+    if (userPtr == FREED)
+        return Memory_reportFault(
+            "double-free on FREED sentinel",
+            userPtr,
+            nullptr,
+            "this handle already holds FREED -- clear handles on release and fix the duplicate owner, do not silence free"
+        );
+
+    pointer u = (pointer) userPtr;
+
+    if (u < sizeof(MemoryHeader) || (u & MEMORY_ALIGN_MASK) != 0u)
+        return Memory_reportFault(
+            "misaligned or interior pointer on object free",
+            userPtr,
+            nullptr,
+            "only free the exact 32-byte aligned base pointer returned by Memory_alloc -- do not pass interior, stack, or literal pointers"
+        );
+
+    if (!Memory_safeHeader(userPtr))
+        return Memory_reportFault(
+            "foreign or corrupted pointer on object free",
+            userPtr,
+            nullptr,
+            "pointer is not a valid live arena block -- never free stack buffers, string literals, or tampered headers"
+        );
+
+    if (*idSlot != Memory_type(userPtr))
+        return Memory_reportFault(
+            "object id mismatch on free",
+            userPtr,
+            nullptr,
+            "handle id does not match the block type id -- the handle is stale or corrupted, do not free through a forged id"
+        );
+
+    MemoryArena *a = Memory_arenaFor(userPtr);
+
+    if (!a)
+        return Memory_reportFault(
+            "unowned pointer on object free",
+            userPtr,
+            nullptr,
+            "no live MemoryArena owns this address -- ensure the owning arena outlives all frees"
+        );
+
+    if (!MemoryArena_free(a, userPtr))
+        return false;
+
+    *ptrSlot = FREED;
+    *idSlot = 0;
+
+    return true;
+}
+
 /** Return a validated block's payload length, or zero when the pointer is rejected. */
 bytes Memory_length(any userPtr)
 {

@@ -773,6 +773,59 @@ enum {
 static _Alignas(16) u8 g_foreign[64];
 
 /** Verifies Memory/MemoryArena alignment, overflow refusal, foreign pointers, realloc, and transient generation. */
+/** Verifies Memory_freeObject poisons in place, no-ops on nullptr, and faults on double free, wrong id, and foreign pointers. */
+static fn suite_mem_freeObject()
+{
+    CHECK(Memory_init(0));
+
+    u64 id = TEST_TYPE_A;
+    any ptr = Memory_alloc(TEST_TYPE_A, Re_arena(), 32);
+    CHECK(ptr != nullptr);
+    CHECK(Memory_freeObject(&id, &ptr));
+    CHECK(ptr == FREED);
+    CHECK(id == 0);
+
+    u64 nullId = TEST_TYPE_A;
+    any nullPtr = nullptr;
+    CHECK(Memory_freeObject(&nullId, &nullPtr));
+    CHECK(nullPtr == nullptr);
+    CHECK(nullId == 0);
+
+    Memory_setFaultPolicy(MEMORY_FAULT_RETURN_FALSE);
+
+    CHECK(Memory_freeObject(&id, &ptr) == false);
+    CHECK(ptr == FREED);
+
+    u64 wrongId = TEST_TYPE_B;
+    any live = Memory_alloc(TEST_TYPE_A, Re_arena(), 32);
+    CHECK(live != nullptr);
+    any liveCopy = live;
+    CHECK(Memory_freeObject(&wrongId, &liveCopy) == false);
+    CHECK(liveCopy == live);
+    CHECK(wrongId == TEST_TYPE_B);
+    CHECK(Memory_type(live) == TEST_TYPE_A);
+
+    u64 foreignId = TEST_TYPE_A;
+    any foreign = g_foreign;
+    CHECK(Memory_freeObject(&foreignId, &foreign) == false);
+    CHECK(foreign == g_foreign);
+
+    u64 stackId = TEST_TYPE_A;
+    u64 stackWord = 0;
+    any stackPtr = &stackWord;
+    CHECK(Memory_freeObject(&stackId, &stackPtr) == false);
+
+    Memory_setFaultPolicy(MEMORY_FAULT_ABORT);
+
+    CHECK(Memory_freeObject(nullptr, &live) == false);
+    CHECK(Memory_freeObject(&id, nullptr) == false);
+
+    id = TEST_TYPE_A;
+    CHECK(Memory_freeObject(&id, &live));
+    CHECK(live == FREED);
+    Memory_freeAll();
+}
+
 static fn suite_mem() {
     CHECK(Memory_init(0));
     CHECK(FREED != nullptr);
@@ -9494,6 +9547,7 @@ i32 main(i32 argc, utf8 **argv) {
         { "file", suite_file },
         { "logparser", suite_logparser },
         { "mem", suite_mem },
+        { "mem_freeObject", suite_mem_freeObject },
         { "transient_lifetime", suite_transient_lifetime },
         { "mem_exhaustion", suite_mem_exhaustion },
         { "file_watch", suite_file_watch },

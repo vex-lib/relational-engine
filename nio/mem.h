@@ -127,6 +127,30 @@ any Memory_realloc(any userPtr, bytes newBytes);
 
 bool Memory_free(any userPtr);
 
+/**
+ * Free a public object block through its handle slots and poison them in place.
+ * @param idSlot  handle id, must equal Memory_type of the block; zeroed on success or null pointer
+ * @param ptrSlot handle pointer; set to FREED on success, nullptr is a clean no-op
+ * @return true on success or null no-op; false on fault in RETURN_FALSE policy
+ */
+bool Memory_freeObject(u64 *idSlot, any *ptrSlot);
+
+/**
+ * Frees a CLASS() handle in place: block is released, pointer becomes FREED, id becomes 0.
+ * Rejects non-Object-shaped arguments at compile time.
+ * @param obj lvalue handle with u64 id and pointer fields
+ * @return bool success of Memory_freeObject
+ */
+#define Object_free(obj) ({ \
+    _Static_assert(sizeof(obj) == sizeof(Object), "Object_free requires a 16-byte CLASS handle"); \
+    _Static_assert(sizeof((obj).id) == sizeof(u64), "Object_free requires a u64 id field"); \
+    (discard) _Generic((obj).id, u64: 0); \
+    any _vex_fp = (obj).pointer; \
+    bool _vex_ok = Memory_freeObject(&((obj).id), &_vex_fp); \
+    (obj).pointer = _vex_fp; \
+    _vex_ok; \
+})
+
 fn Memory_freeAll();
 
 fn Memory_setFaultPolicy(MemoryFaultPolicy policy);
