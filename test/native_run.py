@@ -23,6 +23,7 @@ sources = [ENGINE / "nio/mem.c", ENGINE / "nio/pool.c", ENGINE / "nio/arena.c",
            ENGINE / "nio/transient.c",
            ENGINE / "atomic/spin_lock.c",
            *sorted((ENGINE / "io").rglob("*.c")),
+           ENGINE / "io/dialog/re_file_dialog_cocoa.m",
            *sorted((ENGINE / "clipboard").glob("*.c")),
            ENGINE / "clipboard/clipboard_mac.m",
            *sorted((ENGINE / "exception").glob("*.c")),
@@ -63,7 +64,8 @@ with tempfile.TemporaryDirectory(prefix="re-native-", dir=os.environ.get("TMPDIR
         for index, source in enumerate(sources):
             obj = tmp / f"{mode}-{index}.o"
             arc = ["-fobjc-arc"] if source.suffix == ".m" else []
-            subprocess.run(["clang", *flags, *arc, "-c", str(source), "-o", str(obj)],
+            src_flags = [f for f in flags if not (source.suffix == ".m" and f == "-I" + str(CPU))]
+            subprocess.run(["clang", *src_flags, *arc, "-c", str(source), "-o", str(obj)],
                            check=True, timeout=60)
             objects.append(str(obj))
         for owner in owners:

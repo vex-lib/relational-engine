@@ -787,7 +787,7 @@ static fn suite_mem_freeObject()
 
     u64 nullId = TEST_TYPE_A;
     any nullPtr = nullptr;
-    CHECK(Memory_freeObject(&nullId, &nullPtr));
+    CHECK(Memory_freeObject(&nullId, &nullPtr) == false);
     CHECK(nullPtr == nullptr);
     CHECK(nullId == 0);
 

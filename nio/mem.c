@@ -295,7 +295,7 @@ bool Memory_freeObject(u64 *idSlot, any *ptrSlot)
     if (!userPtr) {
         *idSlot = 0;
 
-        return true;
+        return false;
     }
 
     if (userPtr == FREED)
