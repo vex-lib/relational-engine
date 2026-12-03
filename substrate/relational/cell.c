@@ -114,7 +114,7 @@ Cell *Cell_1(u64 typeId) {
 
 fn Cell_free(Cell *cell) {
     if (cell) 
-        Memory_free(cell);
+        Memory_freeRaw(cell);
 }
 
 /** CORE FUNCTIONS */

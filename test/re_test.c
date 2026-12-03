@@ -652,7 +652,7 @@ static fn TestLabel_setText(TestLabel *lbl, string text) {
     if (!lbl)
         return;
     if (TestLabel_text(lbl) && TestLabel_ownsText(lbl))
-        Memory_free(TestLabel_text(lbl));
+        Memory_freeRaw(TestLabel_text(lbl));
     if (text) {
         bytes len = strlen(text) + 1;
         utf8 *copy = (utf8*) Memory_alloc(101, Re_arena(), len);
@@ -677,7 +677,7 @@ static fn TestLabel_setTextBorrowed(TestLabel *lbl, string text) {
     }
 #endif
     if (TestLabel_text(lbl) && TestLabel_ownsText(lbl))
-        Memory_free(TestLabel_text(lbl));
+        Memory_freeRaw(TestLabel_text(lbl));
     TestLabel_setTextField(lbl, (utf8*) text);
     TestLabel_setOwnsText(lbl, false);
 }
@@ -687,8 +687,8 @@ static fn TestLabel_free(TestLabel *lbl) {
     if (!lbl)
         return;
     if (TestLabel_text(lbl) && TestLabel_ownsText(lbl))
-        Memory_free(TestLabel_text(lbl));
-    Memory_free(lbl);
+        Memory_freeRaw(TestLabel_text(lbl));
+    Memory_freeRaw(lbl);
 }
 
 /** Verifies transient lifetime classification, auto-promotion, poisoning, and escape death test. */
@@ -710,10 +710,10 @@ static fn suite_transient_lifetime() {
     assert(Memory_getLifetime(trans) == MEMORY_LIFETIME_TRANSIENT);
 
     Memory_setFaultPolicy(MEMORY_FAULT_RETURN_FALSE);
-    Memory_free((any) lit);
-    Memory_free((any) stackBuf);
+    Memory_freeRaw((any) lit);
+    Memory_freeRaw((any) stackBuf);
     Memory_setFaultPolicy(MEMORY_FAULT_ABORT);
-    Memory_free(trans);
+    Memory_freeRaw(trans);
 
     utf8 *transStr = (utf8*) Transient_alloc(3, 32);
     memcpy(transStr, "transient_string_123", strlen("transient_string_123") + 1);
@@ -761,7 +761,7 @@ static fn suite_transient_lifetime() {
     assert(WIFSIGNALED(status));
     assert(WTERMSIG(status) == SIGABRT);
 #endif
-    Memory_free(perm);
+    Memory_freeRaw(perm);
     Memory_freeAll();
 }
 
@@ -837,12 +837,12 @@ static fn suite_mem() {
     CHECK(Memory_length(FREED) == 0);
     CHECK(Memory_type(FREED) == 0);
     Memory_setFaultPolicy(MEMORY_FAULT_RETURN_FALSE);
-    Memory_free(FREED);
+    Memory_freeRaw(FREED);
     Memory_setFaultPolicy(MEMORY_FAULT_ABORT);
     CHECK(Memory_realloc(FREED, 32) == nullptr);
     CHECK(Memory_length(nullptr) == 0);
     CHECK(Memory_type(nullptr) == 0);
-    Memory_free(nullptr);
+    Memory_freeRaw(nullptr);
     CHECK(Memory_realloc(nullptr, 0) == nullptr);
     CHECK(Memory_alloc(TEST_TYPE_A, nullptr, 16) == nullptr);
 
@@ -878,7 +878,7 @@ static fn suite_mem() {
     CHECK(Memory_length(g_foreign) == 0);
     CHECK(Memory_type(g_foreign) == 0);
     Memory_setFaultPolicy(MEMORY_FAULT_RETURN_FALSE);
-    Memory_free(g_foreign);
+    Memory_freeRaw(g_foreign);
     Memory_setFaultPolicy(MEMORY_FAULT_ABORT);
     CHECK(Memory_similar(p, g_foreign) == false);
     CHECK(Memory_similar(g_foreign, p) == false);
@@ -916,7 +916,7 @@ static fn suite_mem() {
     CHECK(Memory_findAll(0xABCDu, found, 1) == 3);
     CHECK(found[0] != nullptr);
     CHECK(Memory_isFreed(found[0]) == false);
-    Memory_free(found[0]);
+    Memory_freeRaw(found[0]);
     CHECK(Memory_isFreed(found[0]) == true);
     const MemoryHeader *freedHdr = (const MemoryHeader*) ((const u8*) found[0] - sizeof(MemoryHeader));
     CHECK(MemoryHeader_pointer(freedHdr) == (u64) (pointer) FREED);
@@ -924,7 +924,7 @@ static fn suite_mem() {
     CHECK(Memory_findAll(0xABCDu, nullptr, 0) == 2);
     CHECK(Memory_length(found[0]) == 0);
     Memory_setFaultPolicy(MEMORY_FAULT_RETURN_FALSE);
-    Memory_free(found[0]);
+    Memory_freeRaw(found[0]);
     Memory_setFaultPolicy(MEMORY_FAULT_ABORT);
     CHECK(Memory_findAll(0xABCDu, nullptr, 0) == 2);
     Memory_freeAll();
@@ -964,7 +964,7 @@ static fn suite_mem() {
         CHECK(Transient_contains(tp));
         CHECK(Memory_length(tp) == 16);
         CHECK(Memory_getLifetime(tp) == MEMORY_LIFETIME_TRANSIENT);
-        Memory_free(tp);
+        Memory_freeRaw(tp);
         CHECK(Transient_contains(tp));
         CHECK(Transient_alloc(TEST_TYPE_A, 4096u + 64u) == nullptr);
         u32 gen = Transient_getGeneration();
@@ -994,7 +994,7 @@ static fn suite_mem() {
     pid_t pid = fork();
     if (pid == 0) {
         Memory_setFaultPolicy(MEMORY_FAULT_RETURN_FALSE);
-        Memory_free((any) (pointer) 0x1000);
+        Memory_freeRaw((any) (pointer) 0x1000);
         volatile bytes len = Memory_length((any) (pointer) 0x1000);
         _exit(len == 0 ? 0 : 1);
     }
@@ -1234,7 +1234,7 @@ static fn ex_allClasses() {
         assert(MemoryArena_realloc(a, last, SIZE_MAX) == nullptr);
         checkBytes(last, payload, 0x5A);
 
-        Memory_free(last);
+        Memory_freeRaw(last);
         u8 *replacement = MemoryArena_alloc(a, EX_TYPE_B, payload);
         assert(replacement == last && Memory_type(replacement) == EX_TYPE_B);
         assert(MemoryArena_alloc(a, EX_TYPE_A, payload) == nullptr);
@@ -1268,7 +1268,7 @@ static fn ex_hostile() {
         assert(Memory_length(p + offset) == 0);
         assert(Memory_realloc(p + offset, 32) == nullptr);
         assert(MemoryArena_realloc(a, p + offset, 32) == nullptr);
-        Memory_free(p + offset);
+        Memory_freeRaw(p + offset);
         MemoryArena_free(a, p + offset);
     }
 
@@ -1279,7 +1279,7 @@ static fn ex_hostile() {
     *header = tampered;
     assert(Memory_type(p) == 0 && Memory_length(p) == 0);
     assert(MemoryArena_realloc(a, p, 32) == nullptr);
-    Memory_free(p);
+    Memory_freeRaw(p);
     Memory_setFaultPolicy(MEMORY_FAULT_ABORT);
     *header = saved;
 
@@ -1362,7 +1362,7 @@ static any ex_worker(any context) {
         assert(p);
         memset(p, (i32) identity, 49 + identity);
         checkBytes(p, 49 + identity, (u8) identity);
-        Memory_free(p);
+        Memory_freeRaw(p);
     }
     return nullptr;
 }
@@ -1491,7 +1491,7 @@ static fn ex_assert_abort_with_tip(bool useFreedSentinel)
         Memory_setFaultPolicy(MEMORY_FAULT_ABORT);
 
         if (useFreedSentinel) {
-            (discard) Memory_free(FREED);
+            (discard) Memory_freeRaw(FREED);
             _exit(0);
         }
 
@@ -1499,8 +1499,8 @@ static fn ex_assert_abort_with_tip(bool useFreedSentinel)
         any blk = MemoryArena_alloc(childArena, EX_TYPE_A, 64);
         any keep = MemoryArena_alloc(childArena, EX_TYPE_A, 64);
         (discard) keep;
-        (discard) Memory_free(blk);
-        (discard) Memory_free(blk);
+        (discard) Memory_freeRaw(blk);
+        (discard) Memory_freeRaw(blk);
         _exit(0);
     }
 
@@ -1545,13 +1545,13 @@ static fn ex_cve_double_free_and_uaf()
     any anchor = MemoryArena_alloc(a, EX_TYPE_A, 64);
     assert(p != nullptr && anchor != nullptr);
 
-    assert(Memory_free(p) == true);
+    assert(Memory_freeRaw(p) == true);
     assert(Memory_isFreed(p) == true);
-    assert(Memory_free(p) == false);
+    assert(Memory_freeRaw(p) == false);
     assert(MemoryArena_free(a, p) == false);
-    assert(Memory_free(FREED) == false);
+    assert(Memory_freeRaw(FREED) == false);
     assert(MemoryArena_free(a, FREED) == false);
-    assert(Memory_free(nullptr) == false);
+    assert(Memory_freeRaw(nullptr) == false);
     assert(MemoryArena_free(a, nullptr) == false);
 
     assert(Memory_safeHeader(p) == nullptr);
@@ -1562,7 +1562,7 @@ static fn ex_cve_double_free_and_uaf()
     assert(Memory_safeHeader(FREED) == nullptr);
     assert(Memory_realloc(FREED, 64) == nullptr);
 
-    assert(Memory_free(anchor) == true);
+    assert(Memory_freeRaw(anchor) == true);
     assert(MemoryArena_free(a, anchor) == false);
 
     any racePtr = MemoryArena_alloc(a, EX_TYPE_B, 128);

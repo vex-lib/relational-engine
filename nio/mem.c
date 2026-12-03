@@ -223,13 +223,13 @@ any Memory_realloc(any userPtr, bytes newBytes)
 
     memcpy(next, userPtr, oldLen < newBytes ? oldLen : newBytes);
 
-    Memory_free(userPtr);
+    Memory_freeRaw(userPtr);
 
     return next;
 }
 
 /** Route a validated permanent block to its owning arena; nullptr and transient scratch are no-ops, invalid frees fault. */
-bool Memory_free(any userPtr)
+bool Memory_freeRaw(any userPtr)
 {
     if (!userPtr)
         return false;

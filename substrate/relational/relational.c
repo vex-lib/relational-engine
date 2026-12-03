@@ -260,7 +260,7 @@ fn Relational_setString(SymbolTable *scope, string name, string value) {
         SymbolTable_setPointer(scope, varId, (pointer) newPtr);
 
         if (oldPtr) 
-            Memory_free(oldPtr);
+            Memory_freeRaw(oldPtr);
 
         return;
     }
@@ -268,7 +268,7 @@ fn Relational_setString(SymbolTable *scope, string name, string value) {
     i32 assigned = SymbolTable_instant(scope, name, ID_RELATIONAL_STRING, (pointer) newPtr);
 
     if (assigned < 0) 
-        Memory_free(newPtr);
+        Memory_freeRaw(newPtr);
 }
 
 /** function pointers, same as value, typed helper */

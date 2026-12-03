@@ -258,7 +258,7 @@ static ReFileDialogTask *dialogTaskInit(ReFileDialogMode mode, string title,
 static fn dialogTaskDestroy(ReFileDialogTask *task)
 {
     if (task)
-        Memory_free(task);
+        Memory_freeRaw(task);
 }
 
 static fn dialogTaskExec(any arg)

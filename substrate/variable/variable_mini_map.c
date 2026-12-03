@@ -175,7 +175,7 @@ VariableMiniMap *VariableMiniMap_0() {
         return nullptr;
 
     if (!VariableMiniMap_init(map)) {
-        Memory_free(map);
+        Memory_freeRaw(map);
 
         return nullptr;
     }
@@ -189,7 +189,7 @@ fn VariableMiniMap_free(VariableMiniMap *map) {
 
     VariableMiniMap_shutdown(map);
 
-    Memory_free(map);
+    Memory_freeRaw(map);
 }
 
 /** CORE FUNCTIONS */

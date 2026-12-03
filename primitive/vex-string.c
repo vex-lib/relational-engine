@@ -179,7 +179,7 @@ fn string_free(string self)
     if (!Memory_safeHeader(self))
         return;
 
-    Memory_free((any) (pointer) self);
+    Memory_freeRaw((any) (pointer) self);
 }
 
 /**

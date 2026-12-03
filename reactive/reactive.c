@@ -325,7 +325,7 @@ fn RCell_free(RCell *r)
         return;
 
     if (Memory_safeHeader(r))
-        Memory_free((any) r);
+        Memory_freeRaw((any) r);
 }
 
 static any reactiveAlloc(MemoryArena *arena, bytes sz)

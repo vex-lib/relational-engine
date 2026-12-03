@@ -429,7 +429,7 @@ any Array_resizeRaw(any ptr, bytes stride, bytes alignment, bytes newCount)
         return Array_allocRaw(ElementLayout_make(stride, alignment, "raw"), newCount, Re_arena());
 
     if(newCount == 0) {
-        (discard) Memory_free(ptr);
+        (discard) Memory_freeRaw(ptr);
 
         return nullptr;
     }
@@ -469,7 +469,7 @@ fn Array_freeRaw(any ptr)
     if(!ptr)
         return;
 
-    (discard) Memory_free(ptr);
+    (discard) Memory_freeRaw(ptr);
 }
 
 ;;DECONSTRUCT
@@ -481,7 +481,7 @@ fn Array_freeRawIn(MemoryArena *arena, any ptr)
     if(arena) {
         (discard) MemoryArena_free(arena, ptr);
     } else {
-        (discard) Memory_free(ptr);
+        (discard) Memory_freeRaw(ptr);
     }
 }
 

@@ -240,7 +240,7 @@ static bool ensure_byslot(SymbolTable *v, u32 need) {
     if (oldBySlot) {
         memcpy(next, oldBySlot, (bytes) curCap * sizeof(i32));
 
-        Memory_free(oldBySlot);
+        Memory_freeRaw(oldBySlot);
     }
 
     SymbolTable_setBySlot(v, next);
@@ -279,9 +279,9 @@ fn SymbolTable_shutdown(SymbolTable *v) {
     if (!v || !SymbolTable_active(v)) 
         return;
 
-    Memory_free(SymbolTable_rows(v));
+    Memory_freeRaw(SymbolTable_rows(v));
 
-    Memory_free(SymbolTable_bySlot(v));
+    Memory_freeRaw(SymbolTable_bySlot(v));
 
     SymbolTable_setRows(v, nullptr);
 

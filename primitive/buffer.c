@@ -97,7 +97,7 @@ Buffer *Buffer_1(bytes n) {
         Buffer_setData(self, (u8*) Memory_alloc(TYPE_BYTE_ARRAY, Re_arena(), n));
 
         if (!Buffer_data(self)) {
-            Memory_free(self);
+            Memory_freeRaw(self);
             return nullptr;
         }
 
@@ -126,9 +126,9 @@ fn Buffer_free(Buffer *self) {
         return;
 
     if (Buffer_data(self))
-        Memory_free(Buffer_data(self));
+        Memory_freeRaw(Buffer_data(self));
 
-    Memory_free(self);
+    Memory_freeRaw(self);
 }
 
 u8 *Buffer_bytes(const Buffer *self) {

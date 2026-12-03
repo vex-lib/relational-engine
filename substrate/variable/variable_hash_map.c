@@ -237,7 +237,7 @@ VariableHashMap *VariableHashMap_0() {
         return nullptr;
 
     if (!VariableHashMap_init(map)) {
-        Memory_free(map);
+        Memory_freeRaw(map);
 
         return nullptr;
     }
@@ -251,7 +251,7 @@ fn VariableHashMap_free(VariableHashMap *map) {
 
     VariableHashMap_shutdown(map);
 
-    Memory_free(map);
+    Memory_freeRaw(map);
 }
 
 /** CORE FUNCTIONS */

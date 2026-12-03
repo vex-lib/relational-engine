@@ -234,7 +234,7 @@ VariableSlot *VariableSlot_2(string name, pointer pointer) {
         return nullptr;
 
     if (!VariableSlot_init(self, name, pointer)) {
-        Memory_free(self);
+        Memory_freeRaw(self);
 
         return nullptr;
     }
@@ -268,7 +268,7 @@ fn variable_free(variable *self)
 
 fn VariableSlot_free(VariableSlot *self) {
     if (self != nullptr) 
-        Memory_free(self);
+        Memory_freeRaw(self);
 }
 
 /** SETTERS (PUBLIC & PRIVATE) */

@@ -473,7 +473,7 @@ bool Log_init(Log *log, string path, bytes slot_count) {
     if(threadRc != 0) {
         Log_storeRunning(log, false);
 
-        Memory_free(arena);
+        Memory_freeRaw(arena);
 
         Log_setArena(log, nullptr);
 
@@ -515,7 +515,7 @@ fn Log_shutdown(Log *log) {
     if (arena) {
         drain_and_write(log);
 
-        Memory_free(arena);
+        Memory_freeRaw(arena);
 
         Log_setArena(log, nullptr);
     }

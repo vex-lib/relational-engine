@@ -125,7 +125,7 @@ any Memory_alloc(u64 typeId, MemoryArena *arena, bytes numBytes);
 
 any Memory_realloc(any userPtr, bytes newBytes);
 
-bool Memory_free(any userPtr);
+bool Memory_freeRaw(any userPtr);
 
 /**
  * Free a public object block through its handle slots and poison them in place.
@@ -150,6 +150,8 @@ bool Memory_freeObject(u64 *idSlot, any *ptrSlot);
     (obj).pointer = _vex_fp; \
     _vex_ok; \
 })
+
+#define Memory_free(obj) Object_free(obj)
 
 fn Memory_freeAll();
 

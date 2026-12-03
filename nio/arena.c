@@ -870,7 +870,7 @@ any MemoryArena_realloc(MemoryArena *a, any userPtr, bytes newBytes) {
         return nullptr;
 
     memcpy(next, userPtr, oldLen < newBytes ? oldLen : newBytes);
-    Memory_free(userPtr);
+    Memory_freeRaw(userPtr);
 
     return next;
 }
