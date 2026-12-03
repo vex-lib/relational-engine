@@ -35,22 +35,22 @@ typedef enum MapKind {
     MAP_KIND_LINKED_HASH = 2,
 } MapKind;
 
-typedef struct Map Map;
+typedef struct MapData MapData;
 
-typedef bool (*MapPutBytesFn)(Map *self, const_any key, bytes keyBytes, const_any val, bytes valBytes);
-typedef any (*MapEmplaceBytesFn)(Map *self, const_any key, bytes keyBytes, bool *outInserted);
-typedef any (*MapGetBytesFn)(const Map *self, const_any key, bytes keyBytes);
-typedef bool (*MapContainsBytesFn)(const Map *self, const_any key, bytes keyBytes);
-typedef bool (*MapRemoveBytesFn)(Map *self, const_any key, bytes keyBytes);
-typedef fn (*MapClearFn)(Map *self);
-typedef bool (*MapReserveFn)(Map *self, bytes minCapacity);
-typedef List *(*MapKeysFn)(const Map *self);
-typedef List *(*MapValuesFn)(const Map *self);
+typedef bool (*MapPutBytesFn)(MapData *self, const_any key, bytes keyBytes, const_any val, bytes valBytes);
+typedef any (*MapEmplaceBytesFn)(MapData *self, const_any key, bytes keyBytes, bool *outInserted);
+typedef any (*MapGetBytesFn)(const MapData *self, const_any key, bytes keyBytes);
+typedef bool (*MapContainsBytesFn)(const MapData *self, const_any key, bytes keyBytes);
+typedef bool (*MapRemoveBytesFn)(MapData *self, const_any key, bytes keyBytes);
+typedef fn (*MapClearFn)(MapData *self);
+typedef bool (*MapReserveFn)(MapData *self, bytes minCapacity);
+typedef List (*MapKeysFn)(const MapData *self);
+typedef List (*MapValuesFn)(const MapData *self);
 typedef fn (*MapVisitFn)(const_any key, any value, bytes index, any userdata);
-typedef fn (*MapForEachFn)(Map *self, MapVisitFn visit, any userdata);
-typedef bytes (*MapCountFn)(const Map *self);
-typedef bytes (*MapCapacityFn)(const Map *self);
-typedef fn (*MapDestroyFn)(Map *self);
+typedef fn (*MapForEachFn)(MapData *self, MapVisitFn visit, any userdata);
+typedef bytes (*MapCountFn)(const MapData *self);
+typedef bytes (*MapCapacityFn)(const MapData *self);
+typedef fn (*MapDestroyFn)(MapData *self);
 
 /**
  * Polymorphic dispatch table implemented by every concrete Map backing.
@@ -100,51 +100,63 @@ typedef struct MapOps {
  * ElementLayout valLayout - value type layout
  */
 ;;CLASSNAME("Map")
-typedef struct Map {
-    Collection collection;
+CLASS(Map) {
+    CollectionData base;
     const MapOps *ops;
     MemoryArena *arena;
     ElementLayout keyLayout;
     ElementLayout valLayout;
-} Map;
+};
 
-bool Map_initBase(Map *self, u64 typeId, const MapOps *ops,
+static inline Map Map_zero()
+{
+    Map m;
+    m.id = 0;
+    m.pointer = nullptr;
+    return m;
+}
+
+bool Map_initBase(MapData *self, u64 typeId, const MapOps *ops,
                   ElementLayout keyLayout, ElementLayout valLayout, MemoryArena *arena);
 
-bool Map_putBytes(Map *self, const_any key, bytes keyBytes, const_any val, bytes valBytes);
-any Map_emplaceBytes(Map *self, const_any key, bytes keyBytes, bool *outInserted);
-any Map_getBytes(const Map *self, const_any key, bytes keyBytes);
-bool Map_copyOut(const Map *self, const_any key, bytes keyBytes,
+bool Map_putBytes(Map self, const_any key, bytes keyBytes, const_any val, bytes valBytes);
+any Map_emplaceBytes(Map self, const_any key, bytes keyBytes, bool *outInserted);
+any Map_getBytes(Map self, const_any key, bytes keyBytes);
+bool Map_copyOut(Map self, const_any key, bytes keyBytes,
                  any dest, bytes valBytes, string valTypeName);
-bool Map_containsKeyBytes(const Map *self, const_any key, bytes keyBytes);
-bool Map_removeBytes(Map *self, const_any key, bytes keyBytes);
-fn Map_clear(Map *self);
-bool Map_reserve(Map *self, bytes minCapacity);
-List *Map_keys(const Map *self);
-List *Map_values(const Map *self);
-fn Map_forEach(Map *self, MapVisitFn visit, any userdata);
-fn Map_free(Map *self);
+bool Map_containsKeyBytes(Map self, const_any key, bytes keyBytes);
+bool Map_removeBytes(Map self, const_any key, bytes keyBytes);
+fn Map_clear(Map self);
+bool Map_reserve(Map self, bytes minCapacity);
+List Map_keys(Map self);
+List Map_values(Map self);
+fn Map_forEach(Map self, MapVisitFn visit, any userdata);
+fn Map_releaseBacking(Map self);
+#define Map_free(obj) ({ \
+    Map_releaseBacking(obj); \
+    Object_free(obj); \
+})
 
-bytes Map_count(const Map *self);
-bytes Map_size(const Map *self);
-bytes Map_capacity(const Map *self);
-bool Map_isEmpty(const Map *self);
-bytes Map_keyStride(const Map *self);
-bytes Map_valStride(const Map *self);
-string Map_keyTypeName(const Map *self);
-string Map_valTypeName(const Map *self);
-MapKind Map_kind(const Map *self);
-string Map_kindName(const Map *self);
-MemoryArena *Map_arena(const Map *self);
-const MapOps *Map_ops(const Map *self);
-ElementLayout Map_keyLayout(const Map *self);
-ElementLayout Map_valLayout(const Map *self);
+bytes Map_count(Map self);
+bytes Map_size(Map self);
+bytes Map_capacity(Map self);
+bool Map_isEmpty(Map self);
+bytes Map_keyStride(Map self);
+bytes Map_valStride(Map self);
+string Map_keyTypeName(Map self);
+string Map_valTypeName(Map self);
+MapKind Map_kind(Map self);
+string Map_kindName(Map self);
+MemoryArena *Map_arena(Map self);
+const MapOps *Map_ops(Map self);
+ElementLayout Map_keyLayout(Map self);
+ElementLayout Map_valLayout(Map self);
 
 ;;TEST
-u64 Map_exhaustionCount(const Map *self);
+u64 Map_exhaustionCount(Map self);
 
-fn Map_toString(const Map *self, utf8 *dest, bytes cap, bool *outTruncated);
-fn Map_toStringStruct(const Map *self, utf8 *dest, bytes cap, bool *outTruncated);
+fn Map_toString(Map self, utf8 *dest, bytes cap, bool *outTruncated);
+fn Map_toStringStruct(Map self, utf8 *dest, bytes cap, bool *outTruncated);
 
 fn MapOps_setKind(MapOps *ops, MapKind kind);
 fn MapOps_setKindName(MapOps *ops, string kindName);

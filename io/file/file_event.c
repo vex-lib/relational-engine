@@ -1,5 +1,5 @@
 #include "vex.h"
-#include "io/file/file.h"
+#include "io/file/file_internal.h"
 
 #include <pthread.h>
 #include <string.h>
@@ -42,261 +42,231 @@
  * ============================================================================
  */
 
-struct FileEventWatcher {
-    MemoryArena *arena;
-    utf8 *path;
-    bytes pathLen;
-    FileEventType mask;
-    FileEventCallback legacyCallback;
-    FileWatchCallback watchCallback;
-    any userdata;
 
-    u32 latencyMs;
-    u32 debounceMs;
-    bool recursive;
-    bool emitDirs;
-    bool ignoreHidden;
-    utf8 **ignorePatterns;
-    bytes ignoreCount;
-    utf8 **includeExtensions;
-    bytes includeCount;
-
-    pthread_mutex_t mutex;
-    QueuedEvent *queue;
-    bytes queueCount;
-    bytes queueCapacity;
-
-#if defined(VEX_PLATFORM_APPLE)
-    FSEventStreamRef stream;
-    dispatch_queue_t dispatchQueue;
-#endif
-
-    bool running;
-};
 
 ;;GETTER
-static inline MemoryArena *FileEventWatcher_arena(const FileEventWatcher *w)
+static inline MemoryArena *FileEventWatcher_arena(const FileEventWatcherData *w)
 {
     return (*w).arena;
 }
 ;;SETTER
-static inline fn FileEventWatcher_setArena(FileEventWatcher *w, MemoryArena *a)
+static inline fn FileEventWatcher_setArena(FileEventWatcherData *w, MemoryArena *a)
 {
     (*w).arena = a;
 }
 ;;GETTER
-static inline utf8 *FileEventWatcher_pathRaw(const FileEventWatcher *w)
+static inline utf8 *FileEventWatcher_pathRaw(const FileEventWatcherData *w)
 {
     return (*w).path;
 }
 ;;SETTER
-static inline fn FileEventWatcher_setPath(FileEventWatcher *w, utf8 *p)
+static inline fn FileEventWatcher_setPath(FileEventWatcherData *w, utf8 *p)
 {
     (*w).path = p;
 }
 ;;GETTER
-static inline bytes FileEventWatcher_pathLen(const FileEventWatcher *w)
+static inline bytes FileEventWatcher_pathLen(const FileEventWatcherData *w)
 {
     return (*w).pathLen;
 }
 ;;SETTER
-static inline fn FileEventWatcher_setPathLen(FileEventWatcher *w, bytes n)
+static inline fn FileEventWatcher_setPathLen(FileEventWatcherData *w, bytes n)
 {
     (*w).pathLen = n;
 }
 ;;GETTER
-static inline FileEventType FileEventWatcher_maskRaw(const FileEventWatcher *w)
+static inline FileEventType FileEventWatcher_maskRaw(const FileEventWatcherData *w)
 {
     return (*w).mask;
 }
 ;;SETTER
-static inline fn FileEventWatcher_setMask(FileEventWatcher *w, FileEventType m)
+static inline fn FileEventWatcher_setMask(FileEventWatcherData *w, FileEventType m)
 {
     (*w).mask = m;
 }
 ;;GETTER
-static inline FileEventCallback FileEventWatcher_legacyCb(const FileEventWatcher *w)
+static inline FileEventCallback FileEventWatcher_legacyCb(const FileEventWatcherData *w)
 {
     return (*w).legacyCallback;
 }
 ;;SETTER
-static inline fn FileEventWatcher_setLegacyCb(FileEventWatcher *w, FileEventCallback cb)
+static inline fn FileEventWatcher_setLegacyCb(FileEventWatcherData *w, FileEventCallback cb)
 {
     (*w).legacyCallback = cb;
 }
 ;;GETTER
-static inline FileWatchCallback FileEventWatcher_watchCb(const FileEventWatcher *w)
+static inline FileWatchCallback FileEventWatcher_watchCb(const FileEventWatcherData *w)
 {
     return (*w).watchCallback;
 }
 ;;SETTER
-static inline fn FileEventWatcher_setWatchCb(FileEventWatcher *w, FileWatchCallback cb)
+static inline fn FileEventWatcher_setWatchCb(FileEventWatcherData *w, FileWatchCallback cb)
 {
     (*w).watchCallback = cb;
 }
 ;;GETTER
-static inline any FileEventWatcher_userdata(const FileEventWatcher *w)
+static inline any FileEventWatcher_userdata(const FileEventWatcherData *w)
 {
     return (*w).userdata;
 }
 ;;SETTER
-static inline fn FileEventWatcher_setUserdata(FileEventWatcher *w, any ud)
+static inline fn FileEventWatcher_setUserdata(FileEventWatcherData *w, any ud)
 {
     (*w).userdata = ud;
 }
 ;;GETTER
-static inline u32 FileEventWatcher_latencyMs(const FileEventWatcher *w)
+static inline u32 FileEventWatcher_latencyMs(const FileEventWatcherData *w)
 {
     return (*w).latencyMs;
 }
 ;;SETTER
-static inline fn FileEventWatcher_setLatencyMs(FileEventWatcher *w, u32 v)
+static inline fn FileEventWatcher_setLatencyMs(FileEventWatcherData *w, u32 v)
 {
     (*w).latencyMs = v;
 }
 ;;GETTER
-static inline u32 FileEventWatcher_debounceMs(const FileEventWatcher *w)
+static inline u32 FileEventWatcher_debounceMs(const FileEventWatcherData *w)
 {
     return (*w).debounceMs;
 }
 ;;SETTER
-static inline fn FileEventWatcher_setDebounceMs(FileEventWatcher *w, u32 v)
+static inline fn FileEventWatcher_setDebounceMs(FileEventWatcherData *w, u32 v)
 {
     (*w).debounceMs = v;
 }
 ;;GETTER
-static inline bool FileEventWatcher_recursive(const FileEventWatcher *w)
+static inline bool FileEventWatcher_recursive(const FileEventWatcherData *w)
 {
     return (*w).recursive;
 }
 ;;SETTER
-static inline fn FileEventWatcher_setRecursive(FileEventWatcher *w, bool v)
+static inline fn FileEventWatcher_setRecursive(FileEventWatcherData *w, bool v)
 {
     (*w).recursive = v;
 }
 ;;GETTER
-static inline bool FileEventWatcher_emitDirs(const FileEventWatcher *w)
+static inline bool FileEventWatcher_emitDirs(const FileEventWatcherData *w)
 {
     return (*w).emitDirs;
 }
 ;;SETTER
-static inline fn FileEventWatcher_setEmitDirs(FileEventWatcher *w, bool v)
+static inline fn FileEventWatcher_setEmitDirs(FileEventWatcherData *w, bool v)
 {
     (*w).emitDirs = v;
 }
 ;;GETTER
-static inline bool FileEventWatcher_ignoreHidden(const FileEventWatcher *w)
+static inline bool FileEventWatcher_ignoreHidden(const FileEventWatcherData *w)
 {
     return (*w).ignoreHidden;
 }
 ;;SETTER
-static inline fn FileEventWatcher_setIgnoreHidden(FileEventWatcher *w, bool v)
+static inline fn FileEventWatcher_setIgnoreHidden(FileEventWatcherData *w, bool v)
 {
     (*w).ignoreHidden = v;
 }
 ;;GETTER
-static inline utf8 **FileEventWatcher_ignorePatterns(const FileEventWatcher *w)
+static inline utf8 **FileEventWatcher_ignorePatterns(const FileEventWatcherData *w)
 {
     return (*w).ignorePatterns;
 }
 ;;SETTER
-static inline fn FileEventWatcher_setIgnorePatterns(FileEventWatcher *w, utf8 **p)
+static inline fn FileEventWatcher_setIgnorePatterns(FileEventWatcherData *w, utf8 **p)
 {
     (*w).ignorePatterns = p;
 }
 ;;GETTER
-static inline bytes FileEventWatcher_ignoreCount(const FileEventWatcher *w)
+static inline bytes FileEventWatcher_ignoreCount(const FileEventWatcherData *w)
 {
     return (*w).ignoreCount;
 }
 ;;SETTER
-static inline fn FileEventWatcher_setIgnoreCount(FileEventWatcher *w, bytes n)
+static inline fn FileEventWatcher_setIgnoreCount(FileEventWatcherData *w, bytes n)
 {
     (*w).ignoreCount = n;
 }
 ;;GETTER
-static inline utf8 **FileEventWatcher_includeExts(const FileEventWatcher *w)
+static inline utf8 **FileEventWatcher_includeExts(const FileEventWatcherData *w)
 {
     return (*w).includeExtensions;
 }
 ;;SETTER
-static inline fn FileEventWatcher_setIncludeExts(FileEventWatcher *w, utf8 **p)
+static inline fn FileEventWatcher_setIncludeExts(FileEventWatcherData *w, utf8 **p)
 {
     (*w).includeExtensions = p;
 }
 ;;GETTER
-static inline bytes FileEventWatcher_includeCount(const FileEventWatcher *w)
+static inline bytes FileEventWatcher_includeCount(const FileEventWatcherData *w)
 {
     return (*w).includeCount;
 }
 ;;SETTER
-static inline fn FileEventWatcher_setIncludeCount(FileEventWatcher *w, bytes n)
+static inline fn FileEventWatcher_setIncludeCount(FileEventWatcherData *w, bytes n)
 {
     (*w).includeCount = n;
 }
 ;;GETTER
-static inline pthread_mutex_t *FileEventWatcher_mutexMut(FileEventWatcher *w)
+static inline pthread_mutex_t *FileEventWatcher_mutexMut(FileEventWatcherData *w)
 {
     return &(*w).mutex;
 }
 ;;GETTER
-static inline QueuedEvent *FileEventWatcher_queue(const FileEventWatcher *w)
+static inline QueuedEvent *FileEventWatcher_queue(const FileEventWatcherData *w)
 {
     return (*w).queue;
 }
 ;;SETTER
-static inline fn FileEventWatcher_setQueue(FileEventWatcher *w, QueuedEvent *q)
+static inline fn FileEventWatcher_setQueue(FileEventWatcherData *w, QueuedEvent *q)
 {
     (*w).queue = q;
 }
 ;;GETTER
-static inline bytes FileEventWatcher_queueCount(const FileEventWatcher *w)
+static inline bytes FileEventWatcher_queueCount(const FileEventWatcherData *w)
 {
     return (*w).queueCount;
 }
 ;;SETTER
-static inline fn FileEventWatcher_setQueueCount(FileEventWatcher *w, bytes c)
+static inline fn FileEventWatcher_setQueueCount(FileEventWatcherData *w, bytes c)
 {
     (*w).queueCount = c;
 }
 ;;GETTER
-static inline bytes FileEventWatcher_queueCapacity(const FileEventWatcher *w)
+static inline bytes FileEventWatcher_queueCapacity(const FileEventWatcherData *w)
 {
     return (*w).queueCapacity;
 }
 ;;SETTER
-static inline fn FileEventWatcher_setQueueCapacity(FileEventWatcher *w, bytes c)
+static inline fn FileEventWatcher_setQueueCapacity(FileEventWatcherData *w, bytes c)
 {
     (*w).queueCapacity = c;
 }
 ;;GETTER
-static inline bool FileEventWatcher_runningRaw(const FileEventWatcher *w)
+static inline bool FileEventWatcher_runningRaw(const FileEventWatcherData *w)
 {
     return (*w).running;
 }
 ;;SETTER
-static inline fn FileEventWatcher_setRunning(FileEventWatcher *w, bool r)
+static inline fn FileEventWatcher_setRunning(FileEventWatcherData *w, bool r)
 {
     (*w).running = r;
 }
 #if defined(VEX_PLATFORM_APPLE)
 ;;GETTER
-static inline FSEventStreamRef FileEventWatcher_stream(const FileEventWatcher *w)
+static inline FSEventStreamRef FileEventWatcher_stream(const FileEventWatcherData *w)
 {
     return (*w).stream;
 }
 ;;SETTER
-static inline fn FileEventWatcher_setStream(FileEventWatcher *w, FSEventStreamRef s)
+static inline fn FileEventWatcher_setStream(FileEventWatcherData *w, FSEventStreamRef s)
 {
     (*w).stream = s;
 }
 ;;GETTER
-static inline dispatch_queue_t FileEventWatcher_dispatchQueue(const FileEventWatcher *w)
+static inline dispatch_queue_t FileEventWatcher_dispatchQueue(const FileEventWatcherData *w)
 {
     return (*w).dispatchQueue;
 }
 ;;SETTER
-static inline fn FileEventWatcher_setDispatchQueue(FileEventWatcher *w, dispatch_queue_t q)
+static inline fn FileEventWatcher_setDispatchQueue(FileEventWatcherData *w, dispatch_queue_t q)
 {
     (*w).dispatchQueue = q;
 }
@@ -455,7 +425,7 @@ static bool watchCopyStrList(MemoryArena *arena, string const *src, bytes count,
 }
 
 /** Returns the relative slice of path under the watched root, or path itself if outside. */
-static string watchRelativePath(const FileEventWatcher *watcher, string path) {
+static string watchRelativePath(const FileEventWatcherData *watcher, string path) {
     string root = FileEventWatcher_pathRaw(watcher);
     bytes rootLen = FileEventWatcher_pathLen(watcher);
     if (!root || rootLen == 0 || !path)
@@ -501,7 +471,7 @@ static bool watchPatternMatches(string rel, string pattern) {
 }
 
 /** Evaluates watch properties against a candidate path and directory flag. */
-static bool watchMatchesLocked(const FileEventWatcher *watcher, string path, bool isDir) {
+static bool watchMatchesLocked(const FileEventWatcherData *watcher, string path, bool isDir) {
     if (!watcher || !path || !path[0])
         return false;
     if (isDir && !FileEventWatcher_emitDirs(watcher))
@@ -532,7 +502,7 @@ static bool watchMatchesLocked(const FileEventWatcher *watcher, string path, boo
 }
 
 /** Enqueues or coalesces a filtered file event under the watcher mutex. */
-static bool watchEnqueue(FileEventWatcher *watcher, string path, FileEventType type, bool isDir) {
+static bool watchEnqueue(FileEventWatcherData *watcher, string path, FileEventType type, bool isDir) {
     if (!watcher || !path)
         return false;
     if (!(type & FileEventWatcher_maskRaw(watcher)))
@@ -611,7 +581,7 @@ static fn fsCallback(ConstFSEventStreamRef streamRef, any clientCallBackInfo,
                      const FSEventStreamEventId eventIds[]) {
     (discard) streamRef;
     (discard) eventIds;
-    FileEventWatcher *watcher = (FileEventWatcher*) clientCallBackInfo;
+    FileEventWatcherData *watcher = (FileEventWatcherData*) clientCallBackInfo;
     utf8 **paths = (utf8**) eventPaths;
 
     for (bytes i = 0; i < numEvents; i++) {
@@ -648,7 +618,7 @@ FileWatchProps FileWatchProps_defaults() {
 }
 
 /** Clamps and applies watch properties under the watcher mutex. */
-static bool watchApplyProps(FileEventWatcher *watcher, const FileWatchProps *props) {
+static bool watchApplyProps(FileEventWatcherData *watcher, const FileWatchProps *props) {
     FileWatchProps eff = props ? *props : FileWatchProps_defaults();
     u32 latency = Props_latencyMs(&eff);
     if (latency == 0u)
@@ -689,31 +659,31 @@ static bool watchApplyProps(FileEventWatcher *watcher, const FileWatchProps *pro
 }
 
 /** Constructor allocating a FileEventWatcher and its isolated arena. */
-static FileEventWatcher *FileEventWatcher_init(string path, FileEventType mask,
+static FileEventWatcher FileEventWatcher_init(string path, FileEventType mask,
                                                const FileWatchProps *props,
                                                FileEventCallback legacyCb,
                                                FileWatchCallback watchCb,
                                                any userdata) {
     if (!path || !path[0] || (!legacyCb && !watchCb))
-        return nullptr;
+        return FileEventWatcher_zero();
 
-    FileEventWatcher *watcher = (FileEventWatcher*) Memory_alloc(TYPE_FILE_EVENT_WATCHER, Re_arena(), sizeof(FileEventWatcher));
+    FileEventWatcherData *watcher = (FileEventWatcherData*) Memory_alloc(TYPE_FILE_EVENT_WATCHER, Re_arena(), sizeof(FileEventWatcherData));
     if (!watcher)
-        return nullptr;
-    memset(watcher, 0, sizeof(FileEventWatcher));
+        return FileEventWatcher_zero();
+    memset(watcher, 0, sizeof(FileEventWatcherData));
 
     MemoryArena *arena = MemoryArena(0);
     if (!arena) {
-        Memory_free(watcher);
-        return nullptr;
+        MemoryArena_free(Re_arena(), watcher);
+        return FileEventWatcher_zero();
     }
     FileEventWatcher_setArena(watcher, arena);
 
     utf8 *wpath = watchDupStr(arena, path);
     if (!wpath) {
         MemoryArena_destroy(arena);
-        Memory_free(watcher);
-        return nullptr;
+        MemoryArena_free(Re_arena(), watcher);
+        return FileEventWatcher_zero();
     }
     bytes len = strlen(wpath);
     while (len > 1u && wpath[len - 1u] == '/')
@@ -731,10 +701,14 @@ static FileEventWatcher *FileEventWatcher_init(string path, FileEventType mask,
     if (!watchApplyProps(watcher, props)) {
         pthread_mutex_destroy(FileEventWatcher_mutexMut(watcher));
         MemoryArena_destroy(arena);
-        Memory_free(watcher);
-        return nullptr;
+        MemoryArena_free(Re_arena(), watcher);
+        return FileEventWatcher_zero();
     }
-    return watcher;
+
+    FileEventWatcher out;
+    out.id = TYPE_FILE_EVENT_WATCHER;
+    out.pointer = watcher;
+    return out;
 }
 
 ;;CONSTRUCTOR
@@ -744,10 +718,10 @@ static FileEventWatcher *FileEventWatcher_init(string path, FileEventType mask,
  * @param mask     FileEventType event bitmask
  * @param callback legacy event callback invoked on pump
  * @param userdata caller context pointer forwarded to callback
- * @return newly allocated FileEventWatcher, or nullptr on failure
+ * @return newly allocated FileEventWatcher, or FileEventWatcher_zero() on failure
  */
-FileEventWatcher *FileEventWatcher_4(string path, FileEventType mask,
-                                     FileEventCallback callback, any userdata) {
+FileEventWatcher FileEventWatcher_4(string path, FileEventType mask,
+                                    FileEventCallback callback, any userdata) {
     FileWatchProps defaults = FileWatchProps_defaults();
     defaults.emitDirs = true;
     defaults.ignoreHidden = false;
@@ -762,27 +736,29 @@ FileEventWatcher *FileEventWatcher_4(string path, FileEventType mask,
  * @param props    explicit watch configuration
  * @param callback rich event callback invoked on pump
  * @param userdata caller context pointer forwarded to callback
- * @return newly allocated FileEventWatcher, or nullptr on failure
+ * @return newly allocated FileEventWatcher, or FileEventWatcher_zero() on failure
  */
-FileEventWatcher *FileEventWatcher_5(string path, FileEventType mask,
-                                     const FileWatchProps *props,
-                                     FileWatchCallback callback, any userdata)
+FileEventWatcher FileEventWatcher_5(string path, FileEventType mask,
+                                    const FileWatchProps *props,
+                                    FileWatchCallback callback, any userdata)
 {
     return FileEventWatcher_init(path, mask, props, nullptr, callback, userdata);
 }
 
 /** Replaces the watcher's filter and debounce properties; latency takes effect on next start. */
-bool FileEventWatcher_setProps(FileEventWatcher *watcher, const FileWatchProps *props) {
-    if (!watcher)
+bool FileEventWatcher_setProps(FileEventWatcher obj, const FileWatchProps *props) {
+    FileEventWatcherData *watcher = obj.pointer;
+    if (!watcher || watcher == FREED)
         return false;
     return watchApplyProps(watcher, props);
 }
 
 /** Returns a snapshot of the watcher's scalar watch properties and filter counts. */
-FileWatchProps FileEventWatcher_getProps(const FileEventWatcher *watcher) {
+FileWatchProps FileEventWatcher_getProps(FileEventWatcher obj) {
     FileWatchProps out;
     memset(&out, 0, sizeof(out));
-    if (!watcher)
+    FileEventWatcherData *watcher = obj.pointer;
+    if (!watcher || watcher == FREED)
         return out;
     out.latencyMs = FileEventWatcher_latencyMs(watcher);
     out.debounceMs = FileEventWatcher_debounceMs(watcher);
@@ -797,25 +773,35 @@ FileWatchProps FileEventWatcher_getProps(const FileEventWatcher *watcher) {
 }
 
 /** Returns the normalized watched root path, or nullptr if watcher is null. */
-string FileEventWatcher_getPath(const FileEventWatcher *watcher) {
-    return watcher ? FileEventWatcher_pathRaw(watcher) : nullptr;
+string FileEventWatcher_getPath(FileEventWatcher obj) {
+    FileEventWatcherData *watcher = obj.pointer;
+    if (!watcher || watcher == FREED)
+        return nullptr;
+    return FileEventWatcher_pathRaw(watcher);
 }
 
 /** Returns the active FileEventType bitmask, or FILE_EVENT_NONE if watcher is null. */
-FileEventType FileEventWatcher_getMask(const FileEventWatcher *watcher) {
-    return watcher ? FileEventWatcher_maskRaw(watcher) : FILE_EVENT_NONE;
+FileEventType FileEventWatcher_getMask(FileEventWatcher obj) {
+    FileEventWatcherData *watcher = obj.pointer;
+    if (!watcher || watcher == FREED)
+        return FILE_EVENT_NONE;
+    return FileEventWatcher_maskRaw(watcher);
 }
 
 /** Reports whether the underlying OS watch stream is currently running. */
-bool FileEventWatcher_isRunning(const FileEventWatcher *watcher) {
-    return watcher ? FileEventWatcher_runningRaw(watcher) : false;
+bool FileEventWatcher_isRunning(FileEventWatcher obj) {
+    FileEventWatcherData *watcher = obj.pointer;
+    if (!watcher || watcher == FREED)
+        return false;
+    return FileEventWatcher_runningRaw(watcher);
 }
 
 /** Returns the number of queued events awaiting FileEventWatcher_pump. */
-bytes FileEventWatcher_pendingCount(const FileEventWatcher *watcher) {
-    if (!watcher)
+bytes FileEventWatcher_pendingCount(FileEventWatcher obj) {
+    FileEventWatcherData *watcher = obj.pointer;
+    if (!watcher || watcher == FREED)
         return 0;
-    pthread_mutex_t *mtx = FileEventWatcher_mutexMut((FileEventWatcher*) watcher);
+    pthread_mutex_t *mtx = FileEventWatcher_mutexMut(watcher);
     pthread_mutex_lock(mtx);
     bytes count = FileEventWatcher_queueCount(watcher);
     pthread_mutex_unlock(mtx);
@@ -823,10 +809,11 @@ bytes FileEventWatcher_pendingCount(const FileEventWatcher *watcher) {
 }
 
 /** Tests whether a candidate path passes the watcher's active filter properties. */
-bool FileEventWatcher_matchesPath(const FileEventWatcher *watcher, string path, bool isDir) {
-    if (!watcher)
+bool FileEventWatcher_matchesPath(FileEventWatcher obj, string path, bool isDir) {
+    FileEventWatcherData *watcher = obj.pointer;
+    if (!watcher || watcher == FREED)
         return false;
-    pthread_mutex_t *mtx = FileEventWatcher_mutexMut((FileEventWatcher*) watcher);
+    pthread_mutex_t *mtx = FileEventWatcher_mutexMut(watcher);
     pthread_mutex_lock(mtx);
     bool ok = watchMatchesLocked(watcher, path, isDir);
     pthread_mutex_unlock(mtx);
@@ -834,14 +821,18 @@ bool FileEventWatcher_matchesPath(const FileEventWatcher *watcher, string path, 
 }
 
 /** Enqueues a synthetic event through the same filter, debounce, and metadata pipeline. */
-bool FileEventWatcher_pushSynthetic(FileEventWatcher *watcher, string path,
+bool FileEventWatcher_pushSynthetic(FileEventWatcher obj, string path,
                                     FileEventType type, bool isDir) {
+    FileEventWatcherData *watcher = obj.pointer;
+    if (!watcher || watcher == FREED)
+        return false;
     return watchEnqueue(watcher, path, type, isDir);
 }
 
 /** Starts the platform file-event stream using the configured latencyMs property. */
-bool FileEventWatcher_start(FileEventWatcher *watcher) {
-    if (!watcher || FileEventWatcher_runningRaw(watcher))
+bool FileEventWatcher_start(FileEventWatcher obj) {
+    FileEventWatcherData *watcher = obj.pointer;
+    if (!watcher || watcher == FREED || FileEventWatcher_runningRaw(watcher))
         return false;
 
 #if defined(VEX_PLATFORM_APPLE)
@@ -889,8 +880,9 @@ bool FileEventWatcher_start(FileEventWatcher *watcher) {
 }
 
 /** Stops and releases the platform file-event stream. */
-fn FileEventWatcher_stop(FileEventWatcher *watcher) {
-    if (!watcher || !FileEventWatcher_runningRaw(watcher))
+fn FileEventWatcher_stop(FileEventWatcher obj) {
+    FileEventWatcherData *watcher = obj.pointer;
+    if (!watcher || watcher == FREED || !FileEventWatcher_runningRaw(watcher))
         return;
 #if defined(VEX_PLATFORM_APPLE)
     FSEventStreamRef stream = FileEventWatcher_stream(watcher);
@@ -910,8 +902,9 @@ fn FileEventWatcher_stop(FileEventWatcher *watcher) {
 }
 
 /** Drains all queued events on the caller's thread and invokes the registered callback. */
-fn FileEventWatcher_pump(FileEventWatcher *watcher) {
-    if (!watcher)
+fn FileEventWatcher_pump(FileEventWatcher obj) {
+    FileEventWatcherData *watcher = obj.pointer;
+    if (!watcher || watcher == FREED)
         return;
 
     pthread_mutex_t *mtx = FileEventWatcher_mutexMut(watcher);
@@ -948,13 +941,13 @@ fn FileEventWatcher_pump(FileEventWatcher *watcher) {
     MemoryArena_free(arena, events);
 }
 
-/** Stops the watcher, drains pending events, and destroys its arena and struct. */
-fn FileEventWatcher_destroy(FileEventWatcher *watcher) {
-    if (!watcher)
+/** Stops the watcher, drains pending events, and destroys its arena before Object_free. */
+fn FileEventWatcher_releaseBacking(FileEventWatcher obj) {
+    FileEventWatcherData *watcher = obj.pointer;
+    if (!watcher || watcher == FREED)
         return;
-    FileEventWatcher_stop(watcher);
-    FileEventWatcher_pump(watcher);
+    FileEventWatcher_stop(obj);
+    FileEventWatcher_pump(obj);
     pthread_mutex_destroy(FileEventWatcher_mutexMut(watcher));
     MemoryArena_destroy(FileEventWatcher_arena(watcher));
-    Memory_free(watcher);
 }

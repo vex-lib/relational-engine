@@ -39,13 +39,13 @@ typedef struct ShelfNode {
  * bool active        - runtime-active flag
  * u32 count          - live nodes (== row count)
  * u32 head           - first node index (SHELF_INDEX_NONE when empty)
- * ChunkedList *nodes - never-moved ShelfNode rows (u32 edges)
+ * ChunkedList nodes - never-moved ShelfNode rows (u32 edges)
  */
 typedef struct Shelf {
     bool active;
     u32 count;
     u32 head;
-    ChunkedList *nodes;
+    ChunkedList nodes;
 } Shelf;
 
 bool Shelf_init(Shelf *shelf);

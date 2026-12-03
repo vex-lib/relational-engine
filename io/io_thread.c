@@ -43,89 +43,89 @@
  * ============================================================================
  */
 
-static IoThread *s_defaultIo = nullptr;
+static IoThread s_defaultIo = { 0 };
 static pthread_mutex_t s_defaultLock = PTHREAD_MUTEX_INITIALIZER;
 
 ;;GETTER
-static thread *ioWorkerPtr(IoThread *io)
+static thread *ioWorkerPtr(IoThreadData *io)
 {
     return &(*io).worker;
 }
 
 ;;GETTER
-static pthread_mutex_t *ioMutexPtr(IoThread *io)
+static pthread_mutex_t *ioMutexPtr(IoThreadData *io)
 {
     return &(*io).mutex;
 }
 
 ;;GETTER
-static pthread_cond_t *ioCondPtr(IoThread *io)
+static pthread_cond_t *ioCondPtr(IoThreadData *io)
 {
     return &(*io).wakeCond;
 }
 
 ;;GETTER
-static bool ioStopRequested(const IoThread *io)
+static bool ioStopRequested(const IoThreadData *io)
 {
     return (*io).stopRequested;
 }
 
 ;;SETTER
-static fn ioSetStopRequested(IoThread *io, bool stop)
+static fn ioSetStopRequested(IoThreadData *io, bool stop)
 {
     (*io).stopRequested = stop;
 }
 
 ;;GETTER
-static bool ioRunningRaw(const IoThread *io)
+static bool ioRunningRaw(const IoThreadData *io)
 {
     return (*io).running;
 }
 
 ;;SETTER
-static fn ioSetRunning(IoThread *io, bool running)
+static fn ioSetRunning(IoThreadData *io, bool running)
 {
     (*io).running = running;
 }
 
 ;;GETTER
-static u32 ioCountRaw(const IoThread *io)
+static u32 ioCountRaw(const IoThreadData *io)
 {
     return (*io).count;
 }
 
 ;;SETTER
-static fn ioSetCount(IoThread *io, u32 count)
+static fn ioSetCount(IoThreadData *io, u32 count)
 {
     (*io).count = count;
 }
 
 ;;GETTER
-static u32 ioHeadRaw(const IoThread *io)
+static u32 ioHeadRaw(const IoThreadData *io)
 {
     return (*io).head;
 }
 
 ;;SETTER
-static fn ioSetHead(IoThread *io, u32 head)
+static fn ioSetHead(IoThreadData *io, u32 head)
 {
     (*io).head = head;
 }
 
 ;;GETTER
-static u32 ioTailRaw(const IoThread *io)
+static u32 ioTailRaw(const IoThreadData *io)
 {
     return (*io).tail;
 }
 
 ;;SETTER
-static fn ioSetTail(IoThread *io, u32 tail)
+static fn ioSetTail(IoThreadData *io, u32 tail)
 {
     (*io).tail = tail;
 }
 
 ;;GETTER
-static IoTaskItem *ioQueueMut(IoThread *io)
+static IoTaskItem *ioQueueMut(IoThreadData *io)
 {
     return (*io).queue;
 }
@@ -137,14 +137,14 @@ static fn ioItemSet(IoTaskItem *item, IoTaskFn taskFn, any userdata)
     (*item).userdata = userdata;
 }
 
-static fn ioWriteSlot(IoThread *io, u32 idx, IoTaskFn taskFn, any userdata)
+static fn ioWriteSlot(IoThreadData *io, u32 idx, IoTaskFn taskFn, any userdata)
 {
     IoTaskItem *q = ioQueueMut(io);
     ioItemSet(&q[idx], taskFn, userdata);
 }
 
 ;;GETTER
-static IoTaskItem ioReadSlot(const IoThread *io, u32 idx)
+static IoTaskItem ioReadSlot(const IoThreadData *io, u32 idx)
 {
     return (*io).queue[idx];
 }
@@ -163,7 +163,7 @@ static any ioItemUserdata(const IoTaskItem *item)
 
 static any ioWorkerMain(any arg)
 {
-    IoThread *io = (IoThread*) arg;
+    IoThreadData *io = (IoThreadData*) arg;
     if (!io)
         return nullptr;
 
@@ -193,13 +193,13 @@ static any ioWorkerMain(any arg)
 }
 
 ;;CONSTRUCTOR
-IoThread *IoThread_0()
+IoThread IoThread_0()
 {
-    IoThread *io = (IoThread*) Memory_alloc(TYPE_RE_IO_THREAD, Re_arena(), sizeof(IoThread));
+    IoThreadData *io = (IoThreadData*) Memory_alloc(TYPE_RE_IO_THREAD, Re_arena(), sizeof(IoThreadData));
     if (!io)
-        return nullptr;
+        return IoThread_zero();
 
-    memset(io, 0, sizeof(IoThread));
+    memset(io, 0, sizeof(IoThreadData));
     pthread_mutex_init(ioMutexPtr(io), nullptr);
     pthread_cond_init(ioCondPtr(io), nullptr);
     ioSetRunning(io, true);
@@ -208,17 +208,21 @@ IoThread *IoThread_0()
         ioSetRunning(io, false);
         pthread_cond_destroy(ioCondPtr(io));
         pthread_mutex_destroy(ioMutexPtr(io));
-        Memory_free(io);
-        return nullptr;
+        (discard) MemoryArena_free(Re_arena(), io);
+        return IoThread_zero();
     }
 
-    return io;
+    IoThread out;
+    out.id = TYPE_RE_IO_THREAD;
+    out.pointer = io;
+    return out;
 }
 
 ;;DECONSTRUCT
-fn IoThread_destroy(IoThread *io)
+fn IoThread_releaseBacking(IoThread ioHandle)
 {
-    if (!io)
+    IoThreadData *io = ioHandle.pointer;
+    if (!io || io == FREED)
         return;
 
     pthread_mutex_lock(ioMutexPtr(io));
@@ -233,16 +237,15 @@ fn IoThread_destroy(IoThread *io)
     ioSetRunning(io, false);
     pthread_cond_destroy(ioCondPtr(io));
     pthread_mutex_destroy(ioMutexPtr(io));
-    Memory_free(io);
 }
 
-IoThread *IoThread_default()
+IoThread IoThread_default()
 {
     pthread_mutex_lock(&s_defaultLock);
-    if (!s_defaultIo)
+    if (!s_defaultIo.pointer || s_defaultIo.pointer == FREED)
         s_defaultIo = IoThread_0();
 
-    IoThread *io = s_defaultIo;
+    IoThread io = s_defaultIo;
     pthread_mutex_unlock(&s_defaultLock);
     return io;
 }
@@ -250,17 +253,18 @@ IoThread *IoThread_default()
 fn IoThread_shutdownDefault()
 {
     pthread_mutex_lock(&s_defaultLock);
-    IoThread *io = s_defaultIo;
-    s_defaultIo = nullptr;
+    IoThread io = s_defaultIo;
+    s_defaultIo = IoThread_zero();
     pthread_mutex_unlock(&s_defaultLock);
 
-    if (io)
+    if (io.pointer && io.pointer != FREED)
         IoThread_destroy(io);
 }
 
-bool IoThread_submit(IoThread *io, IoTaskFn taskFn, any userdata)
+bool IoThread_submit(IoThread ioHandle, IoTaskFn taskFn, any userdata)
 {
-    if (!io || !taskFn)
+    IoThreadData *io = ioHandle.pointer;
+    if (!io || io == FREED || !taskFn)
         return false;
 
     pthread_mutex_lock(ioMutexPtr(io));
@@ -280,29 +284,31 @@ bool IoThread_submit(IoThread *io, IoTaskFn taskFn, any userdata)
 
 bool IoThread_submitDefault(IoTaskFn taskFn, any userdata)
 {
-    IoThread *io = IoThread_default();
-    if (!io)
+    IoThread io = IoThread_default();
+    if (!io.pointer || io.pointer == FREED)
         return false;
 
     return IoThread_submit(io, taskFn, userdata);
 }
 
 ;;GETTER
-bool IoThread_isRunning(const IoThread *io)
+bool IoThread_isRunning(IoThread ioHandle)
 {
-    if (!io)
+    IoThreadData *io = ioHandle.pointer;
+    if (!io || io == FREED)
         return false;
 
-    return ioRunningRaw(io);
+    return (*io).running;
 }
 
 ;;GETTER
-u32 IoThread_pendingCount(const IoThread *io)
+u32 IoThread_pendingCount(IoThread ioHandle)
 {
-    if (!io)
+    IoThreadData *io = ioHandle.pointer;
+    if (!io || io == FREED)
         return 0u;
 
-    pthread_mutex_t *mtx = ioMutexPtr((IoThread*) io);
+    pthread_mutex_t *mtx = ioMutexPtr(io);
     pthread_mutex_lock(mtx);
     u32 count = ioCountRaw(io);
     pthread_mutex_unlock(mtx);

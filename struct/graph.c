@@ -343,117 +343,151 @@ fn GraphOps_setDestroy(GraphOps *ops, GraphDestroyFn fnPtr)
 }
 
 ;;SETTER
-static inline fn Graph_setOps(Graph *self, const GraphOps *ops)
+static inline fn Graph_setOps(GraphData *self, const GraphOps *ops)
 {
     (*self).ops = ops;
 }
 
 ;;SETTER
-static inline fn Graph_setArena(Graph *self, MemoryArena *arena)
+static inline fn Graph_setArena(GraphData *self, MemoryArena *arena)
 {
     (*self).arena = arena;
 }
 
 ;;SETTER
-static inline fn Graph_setVertexLayout(Graph *self, ElementLayout layout)
+static inline fn Graph_setVertexLayout(GraphData *self, ElementLayout layout)
 {
     (*self).vertexLayout = layout;
 }
 
 ;;SETTER
-static inline fn Graph_setEdgeLayout(Graph *self, ElementLayout layout)
+static inline fn Graph_setEdgeLayout(GraphData *self, ElementLayout layout)
 {
     (*self).edgeLayout = layout;
 }
 
 ;;SETTER
-static inline fn GraphColl_setTypeId(Collection *c, u64 typeId)
+static inline fn GraphColl_setTypeId(CollectionData *c, u64 typeId)
 {
     (*c).typeId = typeId;
 }
 
 ;;SETTER
-static inline fn GraphColl_setActiveCount(Collection *c, u32 count)
+static inline fn GraphColl_setActiveCount(CollectionData *c, u32 count)
 {
     (*c).activeCount = count;
 }
 
 ;;SETTER
-static inline fn GraphColl_setElementClass(Collection *c, u32 cls)
+static inline fn GraphColl_setElementClass(CollectionData *c, u32 cls)
 {
     (*c).elementClass = cls;
 }
 
 ;;SETTER
-static inline fn GraphColl_setStride(Collection *c, u32 stride)
+static inline fn GraphColl_setStride(CollectionData *c, u32 stride)
 {
     (*c).stride = stride;
 }
 
 ;;SETTER
-static inline fn GraphColl_setCapacity(Collection *c, u32 cap)
+static inline fn GraphColl_setCapacity(CollectionData *c, u32 cap)
 {
     (*c).capacity = cap;
 }
 
 ;;SETTER
-static inline fn GraphColl_setHead(Collection *c, u32 head)
+static inline fn GraphColl_setHead(CollectionData *c, u32 head)
 {
     (*c).head = head;
 }
 
 ;;SETTER
-static inline fn GraphColl_setData(Collection *c, u8 *data)
+static inline fn GraphColl_setData(CollectionData *c, u8 *data)
 {
     (*c).data = data;
 }
 
 ;;SETTER
-static inline fn GraphColl_setExhaustionCount(Collection *c, u64 count)
+static inline fn GraphColl_setExhaustionCount(CollectionData *c, u64 count)
 {
     (*c).exhaustionCount = count;
 }
 
 ;;SETTER
-static inline fn GraphColl_setExhaustionReported(Collection *c, bool rep)
+static inline fn GraphColl_setExhaustionReported(CollectionData *c, bool rep)
 {
     (*c).exhaustionReported = rep;
 }
 
 ;;GETTER
-const GraphOps *Graph_ops(const Graph *self)
+static inline CollectionData *graphData_base(GraphData *x)
 {
-    if(!self)
+    return &(*x).base;
+}
+
+;;GETTER
+static inline const GraphOps *graphData_ops(const GraphData *x)
+{
+    return (*x).ops;
+}
+
+;;GETTER
+static inline MemoryArena *graphData_arena(const GraphData *x)
+{
+    return (*x).arena;
+}
+
+;;GETTER
+static inline ElementLayout graphData_vertexLayout(const GraphData *x)
+{
+    return (*x).vertexLayout;
+}
+
+;;GETTER
+static inline ElementLayout graphData_edgeLayout(const GraphData *x)
+{
+    return (*x).edgeLayout;
+}
+
+;;GETTER
+const GraphOps *Graph_ops(Graph selfHandle)
+{
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return nullptr;
 
-    return (*self).ops;
+    return graphData_ops(self);
 }
 
 ;;GETTER
-MemoryArena *Graph_arena(const Graph *self)
+MemoryArena *Graph_arena(Graph selfHandle)
 {
-    if(!self)
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return nullptr;
 
-    return (*self).arena;
+    return graphData_arena(self);
 }
 
 ;;GETTER
-ElementLayout Graph_vertexLayout(const Graph *self)
+ElementLayout Graph_vertexLayout(Graph selfHandle)
 {
-    if(!self)
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return ElementLayout_make(0, 0, nullptr);
 
-    return (*self).vertexLayout;
+    return graphData_vertexLayout(self);
 }
 
 ;;GETTER
-ElementLayout Graph_edgeLayout(const Graph *self)
+ElementLayout Graph_edgeLayout(Graph selfHandle)
 {
-    if(!self)
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return ElementLayout_make(0, 0, nullptr);
 
-    return (*self).edgeLayout;
+    return graphData_edgeLayout(self);
 }
 
 static fn formatWrite(utf8 *dest, bytes cap, bool *outTruncated, i32 needed)
@@ -466,7 +500,7 @@ static fn formatWrite(utf8 *dest, bytes cap, bool *outTruncated, i32 needed)
 }
 
 ;;CONSTRUCTOR
-bool Graph_initBase(Graph *self, u64 typeId, const GraphOps *ops,
+bool Graph_initBase(GraphData *self, u64 typeId, const GraphOps *ops,
                     ElementLayout vertexLayout, ElementLayout edgeLayout, MemoryArena *arena)
 {
     if(!self || !ops)
@@ -485,7 +519,7 @@ bool Graph_initBase(Graph *self, u64 typeId, const GraphOps *ops,
     if(!targetArena)
         return false;
 
-    Collection *c = (Collection*) self;
+    CollectionData *c = graphData_base(self);
     GraphColl_setTypeId(c, typeId);
     GraphColl_setActiveCount(c, 0);
     GraphColl_setElementClass(c, 0);
@@ -504,19 +538,22 @@ bool Graph_initBase(Graph *self, u64 typeId, const GraphOps *ops,
     return true;
 }
 
-u32 Graph_addVertexBytes(Graph *self, const_any vertex, bytes vertexBytes)
+u32 Graph_addVertexBytes(Graph selfHandle, const_any vertex, bytes vertexBytes)
 {
-    if(!self || !vertex)
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED || !vertex)
         return GRAPH_INVALID_VERTEX;
 
-    if(vertexBytes != Graph_vertexStride(self)) {
+    bytes vStride = ElementLayout_stride(graphData_vertexLayout(self));
+
+    if(vertexBytes != vStride) {
         THROW("Graph_addVertex: width %zu does not match vertex '%s' stride %zu",
-              vertexBytes, Graph_vertexTypeName(self), Graph_vertexStride(self));
+              vertexBytes, ElementLayout_typeName(graphData_vertexLayout(self)), vStride);
 
         return GRAPH_INVALID_VERTEX;
     }
 
-    GraphAddVertexBytesFn addFn = GraphOps_addVertexBytes(Graph_ops(self));
+    GraphAddVertexBytesFn addFn = GraphOps_addVertexBytes(graphData_ops(self));
 
     if(!addFn)
         return GRAPH_INVALID_VERTEX;
@@ -524,15 +561,16 @@ u32 Graph_addVertexBytes(Graph *self, const_any vertex, bytes vertexBytes)
     return addFn(self, vertex, vertexBytes);
 }
 
-any Graph_emplaceVertex(Graph *self, u32 *outId)
+any Graph_emplaceVertex(Graph selfHandle, u32 *outId)
 {
     if(outId)
         *outId = GRAPH_INVALID_VERTEX;
 
-    if(!self)
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return nullptr;
 
-    GraphEmplaceVertexFn empFn = GraphOps_emplaceVertex(Graph_ops(self));
+    GraphEmplaceVertexFn empFn = GraphOps_emplaceVertex(graphData_ops(self));
 
     if(!empFn)
         return nullptr;
@@ -541,12 +579,13 @@ any Graph_emplaceVertex(Graph *self, u32 *outId)
 }
 
 ;;HOTCODE
-any Graph_vertex(const Graph *self, u32 id)
+any Graph_vertex(Graph selfHandle, u32 id)
 {
-    if(!self)
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return nullptr;
 
-    GraphVertexFn vFn = GraphOps_vertex(Graph_ops(self));
+    GraphVertexFn vFn = GraphOps_vertex(graphData_ops(self));
 
     if(!vFn)
         return nullptr;
@@ -554,20 +593,23 @@ any Graph_vertex(const Graph *self, u32 id)
     return vFn(self, id);
 }
 
-bool Graph_vertexCopyOut(const Graph *self, u32 id, any dest, bytes vertexBytes, string typeName)
+bool Graph_vertexCopyOut(Graph selfHandle, u32 id, any dest, bytes vertexBytes, string typeName)
 {
-    if(!self || !dest)
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED || !dest)
         return false;
 
-    if(vertexBytes != Graph_vertexStride(self)) {
+    bytes vStride = ElementLayout_stride(graphData_vertexLayout(self));
+
+    if(vertexBytes != vStride) {
         THROW("Graph_vertexAs: width %zu for '%s' does not match vertex '%s' stride %zu",
               vertexBytes, typeName ? typeName : "unknown",
-              Graph_vertexTypeName(self), Graph_vertexStride(self));
+              ElementLayout_typeName(graphData_vertexLayout(self)), vStride);
 
         return false;
     }
 
-    any slot = Graph_vertex(self, id);
+    any slot = Graph_vertex(selfHandle, id);
 
     if(!slot)
         return false;
@@ -577,19 +619,22 @@ bool Graph_vertexCopyOut(const Graph *self, u32 id, any dest, bytes vertexBytes,
     return true;
 }
 
-bool Graph_setVertexBytes(Graph *self, u32 id, const_any vertex, bytes vertexBytes)
+bool Graph_setVertexBytes(Graph selfHandle, u32 id, const_any vertex, bytes vertexBytes)
 {
-    if(!self || !vertex)
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED || !vertex)
         return false;
 
-    if(vertexBytes != Graph_vertexStride(self)) {
+    bytes vStride = ElementLayout_stride(graphData_vertexLayout(self));
+
+    if(vertexBytes != vStride) {
         THROW("Graph_setVertex: width %zu does not match vertex '%s' stride %zu",
-              vertexBytes, Graph_vertexTypeName(self), Graph_vertexStride(self));
+              vertexBytes, ElementLayout_typeName(graphData_vertexLayout(self)), vStride);
 
         return false;
     }
 
-    GraphWriteVertexBytesFn writeFn = GraphOps_writeVertexBytes(Graph_ops(self));
+    GraphWriteVertexBytesFn writeFn = GraphOps_writeVertexBytes(graphData_ops(self));
 
     if(!writeFn)
         return false;
@@ -597,19 +642,22 @@ bool Graph_setVertexBytes(Graph *self, u32 id, const_any vertex, bytes vertexByt
     return writeFn(self, id, vertex, vertexBytes);
 }
 
-bool Graph_addEdgeBytes(Graph *self, u32 from, u32 to, const_any edge, bytes edgeBytes)
+bool Graph_addEdgeBytes(Graph selfHandle, u32 from, u32 to, const_any edge, bytes edgeBytes)
 {
-    if(!self || !edge)
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED || !edge)
         return false;
 
-    if(edgeBytes != Graph_edgeStride(self)) {
+    bytes eStride = ElementLayout_stride(graphData_edgeLayout(self));
+
+    if(edgeBytes != eStride) {
         THROW("Graph_addEdge: width %zu does not match edge '%s' stride %zu",
-              edgeBytes, Graph_edgeTypeName(self), Graph_edgeStride(self));
+              edgeBytes, ElementLayout_typeName(graphData_edgeLayout(self)), eStride);
 
         return false;
     }
 
-    GraphAddEdgeBytesFn addFn = GraphOps_addEdgeBytes(Graph_ops(self));
+    GraphAddEdgeBytesFn addFn = GraphOps_addEdgeBytes(graphData_ops(self));
 
     if(!addFn)
         return false;
@@ -617,22 +665,23 @@ bool Graph_addEdgeBytes(Graph *self, u32 from, u32 to, const_any edge, bytes edg
     return addFn(self, from, to, edge, edgeBytes);
 }
 
-bool Graph_addBiEdgeBytes(Graph *self, u32 a, u32 b, const_any edge, bytes edgeBytes)
+bool Graph_addBiEdgeBytes(Graph selfHandle, u32 a, u32 b, const_any edge, bytes edgeBytes)
 {
-    if(!self || !edge)
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED || !edge)
         return false;
 
-    bool hadAb = Graph_hasEdge(self, a, b);
+    bool hadAb = Graph_hasEdge(selfHandle, a, b);
 
-    if(!Graph_addEdgeBytes(self, a, b, edge, edgeBytes))
+    if(!Graph_addEdgeBytes(selfHandle, a, b, edge, edgeBytes))
         return false;
 
     if(a == b)
         return true;
 
-    if(!Graph_addEdgeBytes(self, b, a, edge, edgeBytes)) {
+    if(!Graph_addEdgeBytes(selfHandle, b, a, edge, edgeBytes)) {
         if(!hadAb)
-            (discard) Graph_removeEdge(self, a, b);
+            (discard) Graph_removeEdge(selfHandle, a, b);
 
         return false;
     }
@@ -641,12 +690,13 @@ bool Graph_addBiEdgeBytes(Graph *self, u32 a, u32 b, const_any edge, bytes edgeB
 }
 
 ;;HOTCODE
-any Graph_edge(const Graph *self, u32 from, u32 to)
+any Graph_edge(Graph selfHandle, u32 from, u32 to)
 {
-    if(!self)
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return nullptr;
 
-    GraphEdgeFn eFn = GraphOps_edge(Graph_ops(self));
+    GraphEdgeFn eFn = GraphOps_edge(graphData_ops(self));
 
     if(!eFn)
         return nullptr;
@@ -654,20 +704,23 @@ any Graph_edge(const Graph *self, u32 from, u32 to)
     return eFn(self, from, to);
 }
 
-bool Graph_edgeCopyOut(const Graph *self, u32 from, u32 to, any dest, bytes edgeBytes, string typeName)
+bool Graph_edgeCopyOut(Graph selfHandle, u32 from, u32 to, any dest, bytes edgeBytes, string typeName)
 {
-    if(!self || !dest)
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED || !dest)
         return false;
 
-    if(edgeBytes != Graph_edgeStride(self)) {
+    bytes eStride = ElementLayout_stride(graphData_edgeLayout(self));
+
+    if(edgeBytes != eStride) {
         THROW("Graph_edgeAs: width %zu for '%s' does not match edge '%s' stride %zu",
               edgeBytes, typeName ? typeName : "unknown",
-              Graph_edgeTypeName(self), Graph_edgeStride(self));
+              ElementLayout_typeName(graphData_edgeLayout(self)), eStride);
 
         return false;
     }
 
-    any slot = Graph_edge(self, from, to);
+    any slot = Graph_edge(selfHandle, from, to);
 
     if(!slot)
         return false;
@@ -677,17 +730,18 @@ bool Graph_edgeCopyOut(const Graph *self, u32 from, u32 to, any dest, bytes edge
     return true;
 }
 
-bool Graph_hasEdge(const Graph *self, u32 from, u32 to)
+bool Graph_hasEdge(Graph selfHandle, u32 from, u32 to)
 {
-    return Graph_edge(self, from, to) != nullptr;
+    return Graph_edge(selfHandle, from, to) != nullptr;
 }
 
-bool Graph_removeEdge(Graph *self, u32 from, u32 to)
+bool Graph_removeEdge(Graph selfHandle, u32 from, u32 to)
 {
-    if(!self)
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return false;
 
-    GraphRemoveEdgeFn remFn = GraphOps_removeEdge(Graph_ops(self));
+    GraphRemoveEdgeFn remFn = GraphOps_removeEdge(graphData_ops(self));
 
     if(!remFn)
         return false;
@@ -695,12 +749,13 @@ bool Graph_removeEdge(Graph *self, u32 from, u32 to)
     return remFn(self, from, to);
 }
 
-bytes Graph_outDegree(const Graph *self, u32 from)
+bytes Graph_outDegree(Graph selfHandle, u32 from)
 {
-    if(!self)
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return 0;
 
-    GraphOutDegreeFn degFn = GraphOps_outDegree(Graph_ops(self));
+    GraphOutDegreeFn degFn = GraphOps_outDegree(graphData_ops(self));
 
     if(!degFn)
         return 0;
@@ -708,59 +763,64 @@ bytes Graph_outDegree(const Graph *self, u32 from)
     return degFn(self, from);
 }
 
-fn Graph_forEachEdge(Graph *self, u32 from, GraphEdgeVisitFn visit, any userdata)
+fn Graph_forEachEdge(Graph selfHandle, u32 from, GraphEdgeVisitFn visit, any userdata)
 {
-    if(!self || !visit)
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED || !visit)
         return;
 
-    GraphForEachEdgeFn eachFn = GraphOps_forEachEdge(Graph_ops(self));
+    GraphForEachEdgeFn eachFn = GraphOps_forEachEdge(graphData_ops(self));
 
     if(eachFn)
         eachFn(self, from, visit, userdata);
 }
 
-List *Graph_neighbors(const Graph *self, u32 from)
+List Graph_neighbors(Graph selfHandle, u32 from)
 {
-    if(!self)
-        return nullptr;
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return List_zero();
 
-    GraphNeighborsFn nFn = GraphOps_neighbors(Graph_ops(self));
+    GraphNeighborsFn nFn = GraphOps_neighbors(graphData_ops(self));
 
     if(!nFn)
-        return nullptr;
+        return List_zero();
 
     return nFn(self, from);
 }
 
-fn Graph_clear(Graph *self)
+fn Graph_clear(Graph selfHandle)
 {
-    if(!self)
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return;
 
-    GraphClearFn clearFn = GraphOps_clear(Graph_ops(self));
+    GraphClearFn clearFn = GraphOps_clear(graphData_ops(self));
 
     if(clearFn)
         clearFn(self);
 }
 
 ;;DECONSTRUCT
-fn Graph_free(Graph *self)
+fn Graph_releaseBacking(Graph selfHandle)
 {
-    if(!self)
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return;
 
-    GraphDestroyFn destroyFn = GraphOps_destroy(Graph_ops(self));
+    GraphDestroyFn destroyFn = GraphOps_destroy(graphData_ops(self));
 
     if(destroyFn)
         destroyFn(self);
 }
 
-bytes Graph_vertexCount(const Graph *self)
+bytes Graph_vertexCount(Graph selfHandle)
 {
-    if(!self)
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return 0;
 
-    GraphVertexCountFn vcFn = GraphOps_vertexCount(Graph_ops(self));
+    GraphVertexCountFn vcFn = GraphOps_vertexCount(graphData_ops(self));
 
     if(!vcFn)
         return 0;
@@ -768,12 +828,13 @@ bytes Graph_vertexCount(const Graph *self)
     return vcFn(self);
 }
 
-bytes Graph_edgeCount(const Graph *self)
+bytes Graph_edgeCount(Graph selfHandle)
 {
-    if(!self)
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return 0;
 
-    GraphEdgeCountFn ecFn = GraphOps_edgeCount(Graph_ops(self));
+    GraphEdgeCountFn ecFn = GraphOps_edgeCount(graphData_ops(self));
 
     if(!ecFn)
         return 0;
@@ -781,69 +842,76 @@ bytes Graph_edgeCount(const Graph *self)
     return ecFn(self);
 }
 
-bool Graph_isEmpty(const Graph *self)
+bool Graph_isEmpty(Graph selfHandle)
 {
-    return Graph_vertexCount(self) == 0;
+    return Graph_vertexCount(selfHandle) == 0;
 }
 
-bytes Graph_vertexStride(const Graph *self)
+bytes Graph_vertexStride(Graph selfHandle)
 {
-    if(!self)
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return 0;
 
-    return ElementLayout_stride(Graph_vertexLayout(self));
+    return ElementLayout_stride(graphData_vertexLayout(self));
 }
 
-bytes Graph_edgeStride(const Graph *self)
+bytes Graph_edgeStride(Graph selfHandle)
 {
-    if(!self)
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return 0;
 
-    return ElementLayout_stride(Graph_edgeLayout(self));
+    return ElementLayout_stride(graphData_edgeLayout(self));
 }
 
-string Graph_vertexTypeName(const Graph *self)
+string Graph_vertexTypeName(Graph selfHandle)
 {
-    if(!self)
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return "nullptr";
 
-    return ElementLayout_typeName(Graph_vertexLayout(self));
+    return ElementLayout_typeName(graphData_vertexLayout(self));
 }
 
-string Graph_edgeTypeName(const Graph *self)
+string Graph_edgeTypeName(Graph selfHandle)
 {
-    if(!self)
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return "nullptr";
 
-    return ElementLayout_typeName(Graph_edgeLayout(self));
+    return ElementLayout_typeName(graphData_edgeLayout(self));
 }
 
-GraphKind Graph_kind(const Graph *self)
+GraphKind Graph_kind(Graph selfHandle)
 {
-    if(!self)
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return GRAPH_KIND_UNKNOWN;
 
-    return GraphOps_kind(Graph_ops(self));
+    return GraphOps_kind(graphData_ops(self));
 }
 
-string Graph_kindName(const Graph *self)
+string Graph_kindName(Graph selfHandle)
 {
-    if(!self)
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return "nullptr";
 
-    return GraphOps_kindName(Graph_ops(self));
+    return GraphOps_kindName(graphData_ops(self));
 }
 
 ;;TEST
-u64 Graph_exhaustionCount(const Graph *self)
+u64 Graph_exhaustionCount(Graph selfHandle)
 {
-    if(!self)
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return 0;
 
-    return Collection_exhaustionCount((const Collection*) self);
+    return collection_exhaustionCount(graphData_base(self));
 }
 
-fn Graph_toString(const Graph *self, utf8 *dest, bytes cap, bool *outTruncated)
+fn Graph_toString(Graph selfHandle, utf8 *dest, bytes cap, bool *outTruncated)
 {
     if(!dest || cap == 0) {
         if(outTruncated)
@@ -852,7 +920,8 @@ fn Graph_toString(const Graph *self, utf8 *dest, bytes cap, bool *outTruncated)
         return;
     }
 
-    if(!self) {
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED) {
         i32 needed = snprintf(dest, cap, "Graph(nullptr)");
         formatWrite(dest, cap, outTruncated, needed);
 
@@ -860,15 +929,15 @@ fn Graph_toString(const Graph *self, utf8 *dest, bytes cap, bool *outTruncated)
     }
 
     i32 needed = snprintf(dest, cap, "%s<%s, %s>(vertices=%zu, edges=%zu)",
-                          Graph_kindName(self),
-                          Graph_vertexTypeName(self),
-                          Graph_edgeTypeName(self),
-                          Graph_vertexCount(self),
-                          Graph_edgeCount(self));
+                          Graph_kindName(selfHandle),
+                          Graph_vertexTypeName(selfHandle),
+                          Graph_edgeTypeName(selfHandle),
+                          Graph_vertexCount(selfHandle),
+                          Graph_edgeCount(selfHandle));
     formatWrite(dest, cap, outTruncated, needed);
 }
 
-fn Graph_toStringStruct(const Graph *self, utf8 *dest, bytes cap, bool *outTruncated)
+fn Graph_toStringStruct(Graph selfHandle, utf8 *dest, bytes cap, bool *outTruncated)
 {
     if(!dest || cap == 0) {
         if(outTruncated)
@@ -877,7 +946,8 @@ fn Graph_toStringStruct(const Graph *self, utf8 *dest, bytes cap, bool *outTrunc
         return;
     }
 
-    if(!self) {
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED) {
         i32 needed = snprintf(dest, cap, "Graph{nullptr}");
         formatWrite(dest, cap, outTruncated, needed);
 
@@ -886,13 +956,13 @@ fn Graph_toStringStruct(const Graph *self, utf8 *dest, bytes cap, bool *outTrunc
 
     i32 needed = snprintf(dest, cap,
                           "Graph{kind=%s, vertex=%s(%zu), edge=%s(%zu), vertices=%zu, edges=%zu, exhausted=%llu}",
-                          Graph_kindName(self),
-                          Graph_vertexTypeName(self),
-                          Graph_vertexStride(self),
-                          Graph_edgeTypeName(self),
-                          Graph_edgeStride(self),
-                          Graph_vertexCount(self),
-                          Graph_edgeCount(self),
-                          (u64) Graph_exhaustionCount(self));
+                          Graph_kindName(selfHandle),
+                          Graph_vertexTypeName(selfHandle),
+                          Graph_vertexStride(selfHandle),
+                          Graph_edgeTypeName(selfHandle),
+                          Graph_edgeStride(selfHandle),
+                          Graph_vertexCount(selfHandle),
+                          Graph_edgeCount(selfHandle),
+                          (u64) Graph_exhaustionCount(selfHandle));
     formatWrite(dest, cap, outTruncated, needed);
 }

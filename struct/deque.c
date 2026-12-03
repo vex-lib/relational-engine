@@ -97,148 +97,145 @@ static inline fn DqNode_setPads(DequeNode *n)
 }
 
 ;;GETTER
-static inline DequeNode *Dq_headNode(const Deque *d)
+static inline DequeNode *Dq_headNode(const DequeData *d)
 {
     return (*d).headNode;
 }
 
 ;;GETTER
-static inline DequeNode *Dq_tailNode(const Deque *d)
+static inline DequeNode *Dq_tailNode(const DequeData *d)
 {
     return (*d).tailNode;
 }
 
 ;;GETTER
-DequeKind Deque_kind(const Deque *self)
+static inline DequeKind dq_kind(const DequeData *self)
 {
-    if(!self)
-        return DEQUE_KIND_UNKNOWN;
-
     return (*self).kind;
 }
 
 ;;GETTER
-MemoryArena *Deque_arena(const Deque *self)
+static inline MemoryArena *dq_arena(const DequeData *self)
 {
-    if(!self)
-        return nullptr;
-
     return (*self).arena;
 }
 
 ;;GETTER
-ElementLayout Deque_layout(const Deque *self)
+static inline ElementLayout dq_layout(const DequeData *self)
 {
-    if(!self)
-        return ElementLayout_make(0, 0, nullptr);
-
     return (*self).layout;
 }
 
+;;GETTER
+static inline bytes dq_stride(const DequeData *self)
+{
+    return ElementLayout_stride((*self).layout);
+}
+
 ;;SETTER
-static inline fn Dq_setKind(Deque *d, DequeKind kind)
+static inline fn Dq_setKind(DequeData *d, DequeKind kind)
 {
     (*d).kind = kind;
 }
 
 ;;SETTER
-static inline fn Dq_setArena(Deque *d, MemoryArena *arena)
+static inline fn Dq_setArena(DequeData *d, MemoryArena *arena)
 {
     (*d).arena = arena;
 }
 
 ;;SETTER
-static inline fn Dq_setLayout(Deque *d, ElementLayout layout)
+static inline fn Dq_setLayout(DequeData *d, ElementLayout layout)
 {
     (*d).layout = layout;
 }
 
 ;;SETTER
-static inline fn Dq_setHeadNode(Deque *d, DequeNode *node)
+static inline fn Dq_setHeadNode(DequeData *d, DequeNode *node)
 {
     (*d).headNode = node;
 }
 
 ;;SETTER
-static inline fn Dq_setTailNode(Deque *d, DequeNode *node)
+static inline fn Dq_setTailNode(DequeData *d, DequeNode *node)
 {
     (*d).tailNode = node;
 }
 
 ;;GETTER
-static inline u32 DqColl_activeCount(const Collection *c)
+static inline u32 DqColl_activeCount(const CollectionData *c)
 {
     return (*c).activeCount;
 }
 
 ;;GETTER
-static inline u32 DqColl_capacity(const Collection *c)
+static inline u32 DqColl_capacity(const CollectionData *c)
 {
     return (*c).capacity;
 }
 
 ;;GETTER
-static inline u32 DqColl_head(const Collection *c)
+static inline u32 DqColl_head(const CollectionData *c)
 {
     return (*c).head;
 }
 
 ;;GETTER
-static inline u8 *DqColl_data(const Collection *c)
+static inline u8 *DqColl_data(const CollectionData *c)
 {
     return (*c).data;
 }
 
 ;;SETTER
-static inline fn DqColl_setTypeId(Collection *c, u64 typeId)
+static inline fn DqColl_setTypeId(CollectionData *c, u64 typeId)
 {
     (*c).typeId = typeId;
 }
 
 ;;SETTER
-static inline fn DqColl_setActiveCount(Collection *c, u32 count)
+static inline fn DqColl_setActiveCount(CollectionData *c, u32 count)
 {
     (*c).activeCount = count;
 }
 
 ;;SETTER
-static inline fn DqColl_setElementClass(Collection *c, u32 cls)
+static inline fn DqColl_setElementClass(CollectionData *c, u32 cls)
 {
     (*c).elementClass = cls;
 }
 
 ;;SETTER
-static inline fn DqColl_setStride(Collection *c, u32 stride)
+static inline fn DqColl_setStride(CollectionData *c, u32 stride)
 {
     (*c).stride = stride;
 }
 
 ;;SETTER
-static inline fn DqColl_setCapacity(Collection *c, u32 cap)
+static inline fn DqColl_setCapacity(CollectionData *c, u32 cap)
 {
     (*c).capacity = cap;
 }
 
 ;;SETTER
-static inline fn DqColl_setHead(Collection *c, u32 head)
+static inline fn DqColl_setHead(CollectionData *c, u32 head)
 {
     (*c).head = head;
 }
 
 ;;SETTER
-static inline fn DqColl_setData(Collection *c, u8 *data)
+static inline fn DqColl_setData(CollectionData *c, u8 *data)
 {
     (*c).data = data;
 }
 
 ;;SETTER
-static inline fn DqColl_setExhaustionCount(Collection *c, u64 count)
+static inline fn DqColl_setExhaustionCount(CollectionData *c, u64 count)
 {
     (*c).exhaustionCount = count;
 }
 
 ;;SETTER
-static inline fn DqColl_setExhaustionReported(Collection *c, bool rep)
+static inline fn DqColl_setExhaustionReported(CollectionData *c, bool rep)
 {
     (*c).exhaustionReported = rep;
 }
@@ -257,7 +254,7 @@ static fn formatWrite(utf8 *dest, bytes cap, bool *outTruncated, i32 needed)
         dest[0] = '\0';
 }
 
-static fn initDequeCollection(Collection *c, u64 typeId, bytes stride)
+static fn initDequeCollection(CollectionData *c, u64 typeId, bytes stride)
 {
     DqColl_setTypeId(c, typeId);
     DqColl_setActiveCount(c, 0);
@@ -270,9 +267,9 @@ static fn initDequeCollection(Collection *c, u64 typeId, bytes stride)
     DqColl_setExhaustionReported(c, false);
 }
 
-static bool arrayDequeGrow(Deque *self, bytes minCapacity)
+static bool arrayDequeGrow(DequeData *self, bytes minCapacity)
 {
-    Collection *c = (Collection*) self;
+    CollectionData *c = (CollectionData*) self;
     u32 oldCap = DqColl_capacity(c);
     bytes newCap = oldCap == 0 ? ARRAY_DEQUE_DEFAULT_CAPACITY : (bytes) oldCap;
 
@@ -283,26 +280,26 @@ static bool arrayDequeGrow(Deque *self, bytes minCapacity)
                 break;
             }
 
-            return Collection_reportExhaustion(c, 0);
+            return collection_reportExhaustion(c, 0);
         }
 
         newCap <<= 1u;
     }
 
     if(newCap > (bytes) UINT32_MAX)
-        return Collection_reportExhaustion(c, 0);
+        return collection_reportExhaustion(c, 0);
 
-    bytes stride = Deque_stride(self);
+    bytes stride = dq_stride(self);
     bytes allocBytes = 0;
 
     if(ckd_mul(&allocBytes, newCap, stride))
-        return Collection_reportExhaustion(c, 0);
+        return collection_reportExhaustion(c, 0);
 
-    MemoryArena *arena = Deque_arena(self);
+    MemoryArena *arena = dq_arena(self);
     u8 *newBuf = (u8*) Memory_alloc(TYPE_BYTE_ARRAY, arena, allocBytes);
 
     if(!newBuf)
-        return Collection_reportExhaustion(c, allocBytes);
+        return collection_reportExhaustion(c, allocBytes);
 
     u8 *oldBuf = DqColl_data(c);
     u32 active = DqColl_activeCount(c);
@@ -334,24 +331,24 @@ static bool arrayDequeGrow(Deque *self, bytes minCapacity)
 }
 
 ;;CONSTRUCTOR
-Deque *ArrayDeque_newLayout(ElementLayout layout, bytes initialCapacity, MemoryArena *arena)
+Deque ArrayDeque_newLayout(ElementLayout layout, bytes initialCapacity, MemoryArena *arena)
 {
     if(!ElementLayout_isValid(layout)) {
         THROW("ArrayDeque: invalid layout for '%s'", ElementLayout_typeName(layout));
 
-        return nullptr;
+        return Deque_zero();
     }
 
     if(initialCapacity > (bytes) UINT32_MAX) {
         THROW("ArrayDeque: initial capacity %zu overflows u32", initialCapacity);
 
-        return nullptr;
+        return Deque_zero();
     }
 
     MemoryArena *targetArena = arena ? arena : Re_arena();
 
     if(!targetArena)
-        return nullptr;
+        return Deque_zero();
 
     bytes stride = ElementLayout_stride(layout);
     bytes cap = initialCapacity;
@@ -360,15 +357,15 @@ Deque *ArrayDeque_newLayout(ElementLayout layout, bytes initialCapacity, MemoryA
     if(cap > 0 && ckd_mul(&allocBytes, cap, stride)) {
         THROW("ArrayDeque: initial allocation overflow");
 
-        return nullptr;
+        return Deque_zero();
     }
 
-    Deque *d = (Deque*) Memory_alloc(TYPE_ARRAY_DEQUE, targetArena, sizeof(Deque));
+    DequeData *d = (DequeData*) Memory_alloc(TYPE_ARRAY_DEQUE, targetArena, sizeof(DequeData));
 
     if(!d)
-        return nullptr;
+        return Deque_zero();
 
-    Collection *c = (Collection*) d;
+    CollectionData *c = (CollectionData*) d;
     initDequeCollection(c, TYPE_ARRAY_DEQUE, stride);
     Dq_setKind(d, DEQUE_KIND_ARRAY);
     Dq_setArena(d, targetArena);
@@ -382,36 +379,40 @@ Deque *ArrayDeque_newLayout(ElementLayout layout, bytes initialCapacity, MemoryA
         if(!buf) {
             MemoryArena_free(targetArena, d);
 
-            return nullptr;
+            return Deque_zero();
         }
 
         DqColl_setData(c, buf);
         DqColl_setCapacity(c, (u32) cap);
     }
 
-    return d;
+    Deque out;
+    out.id = TYPE_ARRAY_DEQUE;
+    out.pointer = d;
+
+    return out;
 }
 
 ;;CONSTRUCTOR
-Deque *LinkedDeque_newLayout(ElementLayout layout, MemoryArena *arena)
+Deque LinkedDeque_newLayout(ElementLayout layout, MemoryArena *arena)
 {
     if(!ElementLayout_isValid(layout)) {
         THROW("LinkedDeque: invalid layout for '%s'", ElementLayout_typeName(layout));
 
-        return nullptr;
+        return Deque_zero();
     }
 
     MemoryArena *targetArena = arena ? arena : Re_arena();
 
     if(!targetArena)
-        return nullptr;
+        return Deque_zero();
 
-    Deque *d = (Deque*) Memory_alloc(TYPE_LINKED_DEQUE, targetArena, sizeof(Deque));
+    DequeData *d = (DequeData*) Memory_alloc(TYPE_LINKED_DEQUE, targetArena, sizeof(DequeData));
 
     if(!d)
-        return nullptr;
+        return Deque_zero();
 
-    Collection *c = (Collection*) d;
+    CollectionData *c = (CollectionData*) d;
     initDequeCollection(c, TYPE_LINKED_DEQUE, ElementLayout_stride(layout));
     Dq_setKind(d, DEQUE_KIND_LINKED);
     Dq_setArena(d, targetArena);
@@ -419,35 +420,48 @@ Deque *LinkedDeque_newLayout(ElementLayout layout, MemoryArena *arena)
     Dq_setHeadNode(d, nullptr);
     Dq_setTailNode(d, nullptr);
 
-    return d;
+    Deque out;
+    out.id = TYPE_LINKED_DEQUE;
+    out.pointer = d;
+
+    return out;
 }
 
-bool ArrayDeque_isArrayDeque(const Deque *self)
+bool ArrayDeque_isArrayDeque(Deque selfHandle)
 {
-    return Deque_kind(self) == DEQUE_KIND_ARRAY;
+    DequeData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return false;
+
+    return dq_kind(self) == DEQUE_KIND_ARRAY;
 }
 
-bool LinkedDeque_isLinkedDeque(const Deque *self)
+bool LinkedDeque_isLinkedDeque(Deque selfHandle)
 {
-    return Deque_kind(self) == DEQUE_KIND_LINKED;
+    DequeData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return false;
+
+    return dq_kind(self) == DEQUE_KIND_LINKED;
 }
 
-any Deque_emplaceFirst(Deque *self)
+any Deque_emplaceFirst(Deque selfHandle)
 {
-    if(!self)
+    DequeData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return nullptr;
 
-    Collection *c = (Collection*) self;
-    bytes stride = Deque_stride(self);
+    CollectionData *c = (CollectionData*) self;
+    bytes stride = dq_stride(self);
     u32 active = DqColl_activeCount(c);
 
     if(active == UINT32_MAX) {
-        (discard) Collection_reportExhaustion(c, 0);
+        (discard) collection_reportExhaustion(c, 0);
 
         return nullptr;
     }
 
-    if(Deque_kind(self) == DEQUE_KIND_ARRAY) {
+    if(dq_kind(self) == DEQUE_KIND_ARRAY) {
         u32 cap = DqColl_capacity(c);
 
         if(active >= cap) {
@@ -467,12 +481,12 @@ any Deque_emplaceFirst(Deque *self)
         return slot;
     }
 
-    if(Deque_kind(self) == DEQUE_KIND_LINKED) {
+    if(dq_kind(self) == DEQUE_KIND_LINKED) {
         bytes nodeBytes = sizeof(DequeNode) + stride;
-        DequeNode *node = (DequeNode*) Memory_alloc(TYPE_LINKED_NODE, Deque_arena(self), nodeBytes);
+        DequeNode *node = (DequeNode*) Memory_alloc(TYPE_LINKED_NODE, dq_arena(self), nodeBytes);
 
         if(!node) {
-            (discard) Collection_reportExhaustion(c, nodeBytes);
+            (discard) collection_reportExhaustion(c, nodeBytes);
 
             return nullptr;
         }
@@ -498,22 +512,23 @@ any Deque_emplaceFirst(Deque *self)
     return nullptr;
 }
 
-any Deque_emplaceLast(Deque *self)
+any Deque_emplaceLast(Deque selfHandle)
 {
-    if(!self)
+    DequeData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return nullptr;
 
-    Collection *c = (Collection*) self;
-    bytes stride = Deque_stride(self);
+    CollectionData *c = (CollectionData*) self;
+    bytes stride = dq_stride(self);
     u32 active = DqColl_activeCount(c);
 
     if(active == UINT32_MAX) {
-        (discard) Collection_reportExhaustion(c, 0);
+        (discard) collection_reportExhaustion(c, 0);
 
         return nullptr;
     }
 
-    if(Deque_kind(self) == DEQUE_KIND_ARRAY) {
+    if(dq_kind(self) == DEQUE_KIND_ARRAY) {
         u32 cap = DqColl_capacity(c);
 
         if(active >= cap) {
@@ -531,12 +546,12 @@ any Deque_emplaceLast(Deque *self)
         return slot;
     }
 
-    if(Deque_kind(self) == DEQUE_KIND_LINKED) {
+    if(dq_kind(self) == DEQUE_KIND_LINKED) {
         bytes nodeBytes = sizeof(DequeNode) + stride;
-        DequeNode *node = (DequeNode*) Memory_alloc(TYPE_LINKED_NODE, Deque_arena(self), nodeBytes);
+        DequeNode *node = (DequeNode*) Memory_alloc(TYPE_LINKED_NODE, dq_arena(self), nodeBytes);
 
         if(!node) {
-            (discard) Collection_reportExhaustion(c, nodeBytes);
+            (discard) collection_reportExhaustion(c, nodeBytes);
 
             return nullptr;
         }
@@ -562,19 +577,20 @@ any Deque_emplaceLast(Deque *self)
     return nullptr;
 }
 
-bool Deque_addFirstBytes(Deque *self, const_any elem, bytes elemBytes)
+bool Deque_addFirstBytes(Deque selfHandle, const_any elem, bytes elemBytes)
 {
-    if(!self || !elem)
+    DequeData *self = selfHandle.pointer;
+    if(!self || self == FREED || !elem)
         return false;
 
-    if(elemBytes != Deque_stride(self)) {
+    if(elemBytes != dq_stride(self)) {
         THROW("Deque_addFirst: width %zu does not match '%s' stride %zu",
-              elemBytes, Deque_typeName(self), Deque_stride(self));
+              elemBytes, ElementLayout_typeName(dq_layout(self)), dq_stride(self));
 
         return false;
     }
 
-    any slot = Deque_emplaceFirst(self);
+    any slot = Deque_emplaceFirst(selfHandle);
 
     if(!slot)
         return false;
@@ -584,19 +600,20 @@ bool Deque_addFirstBytes(Deque *self, const_any elem, bytes elemBytes)
     return true;
 }
 
-bool Deque_addLastBytes(Deque *self, const_any elem, bytes elemBytes)
+bool Deque_addLastBytes(Deque selfHandle, const_any elem, bytes elemBytes)
 {
-    if(!self || !elem)
+    DequeData *self = selfHandle.pointer;
+    if(!self || self == FREED || !elem)
         return false;
 
-    if(elemBytes != Deque_stride(self)) {
+    if(elemBytes != dq_stride(self)) {
         THROW("Deque_addLast: width %zu does not match '%s' stride %zu",
-              elemBytes, Deque_typeName(self), Deque_stride(self));
+              elemBytes, ElementLayout_typeName(dq_layout(self)), dq_stride(self));
 
         return false;
     }
 
-    any slot = Deque_emplaceLast(self);
+    any slot = Deque_emplaceLast(selfHandle);
 
     if(!slot)
         return false;
@@ -607,26 +624,27 @@ bool Deque_addLastBytes(Deque *self, const_any elem, bytes elemBytes)
 }
 
 ;;HOTCODE
-any Deque_peekFirst(const Deque *self)
+any Deque_peekFirst(Deque selfHandle)
 {
-    if(!self)
+    DequeData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return nullptr;
 
-    const Collection *c = (const Collection*) self;
+    const CollectionData *c = (const CollectionData*) self;
 
     if(DqColl_activeCount(c) == 0)
         return nullptr;
 
-    if(Deque_kind(self) == DEQUE_KIND_ARRAY) {
+    if(dq_kind(self) == DEQUE_KIND_ARRAY) {
         u8 *buf = DqColl_data(c);
 
         if(!buf)
             return nullptr;
 
-        return buf + ((bytes) DqColl_head(c) * Deque_stride(self));
+        return buf + ((bytes) DqColl_head(c) * dq_stride(self));
     }
 
-    if(Deque_kind(self) == DEQUE_KIND_LINKED) {
+    if(dq_kind(self) == DEQUE_KIND_LINKED) {
         DequeNode *head = Dq_headNode(self);
 
         if(!head)
@@ -639,18 +657,19 @@ any Deque_peekFirst(const Deque *self)
 }
 
 ;;HOTCODE
-any Deque_peekLast(const Deque *self)
+any Deque_peekLast(Deque selfHandle)
 {
-    if(!self)
+    DequeData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return nullptr;
 
-    const Collection *c = (const Collection*) self;
+    const CollectionData *c = (const CollectionData*) self;
     u32 active = DqColl_activeCount(c);
 
     if(active == 0)
         return nullptr;
 
-    if(Deque_kind(self) == DEQUE_KIND_ARRAY) {
+    if(dq_kind(self) == DEQUE_KIND_ARRAY) {
         u32 cap = DqColl_capacity(c);
         u8 *buf = DqColl_data(c);
 
@@ -659,10 +678,10 @@ any Deque_peekLast(const Deque *self)
 
         bytes phys = ((bytes) DqColl_head(c) + (bytes) active - 1u) % (bytes) cap;
 
-        return buf + (phys * Deque_stride(self));
+        return buf + (phys * dq_stride(self));
     }
 
-    if(Deque_kind(self) == DEQUE_KIND_LINKED) {
+    if(dq_kind(self) == DEQUE_KIND_LINKED) {
         DequeNode *tail = Dq_tailNode(self);
 
         if(!tail)
@@ -674,20 +693,21 @@ any Deque_peekLast(const Deque *self)
     return nullptr;
 }
 
-bool Deque_peekFirstCopyOut(const Deque *self, any dest, bytes elemBytes, string typeName)
+bool Deque_peekFirstCopyOut(Deque selfHandle, any dest, bytes elemBytes, string typeName)
 {
-    if(!self || !dest)
+    DequeData *self = selfHandle.pointer;
+    if(!self || self == FREED || !dest)
         return false;
 
-    if(elemBytes != Deque_stride(self)) {
+    if(elemBytes != dq_stride(self)) {
         THROW("Deque_peekFirstAs: width %zu for '%s' does not match '%s' stride %zu",
               elemBytes, typeName ? typeName : "unknown",
-              Deque_typeName(self), Deque_stride(self));
+              ElementLayout_typeName(dq_layout(self)), dq_stride(self));
 
         return false;
     }
 
-    any slot = Deque_peekFirst(self);
+    any slot = Deque_peekFirst(selfHandle);
 
     if(!slot)
         return false;
@@ -697,20 +717,21 @@ bool Deque_peekFirstCopyOut(const Deque *self, any dest, bytes elemBytes, string
     return true;
 }
 
-bool Deque_peekLastCopyOut(const Deque *self, any dest, bytes elemBytes, string typeName)
+bool Deque_peekLastCopyOut(Deque selfHandle, any dest, bytes elemBytes, string typeName)
 {
-    if(!self || !dest)
+    DequeData *self = selfHandle.pointer;
+    if(!self || self == FREED || !dest)
         return false;
 
-    if(elemBytes != Deque_stride(self)) {
+    if(elemBytes != dq_stride(self)) {
         THROW("Deque_peekLastAs: width %zu for '%s' does not match '%s' stride %zu",
               elemBytes, typeName ? typeName : "unknown",
-              Deque_typeName(self), Deque_stride(self));
+              ElementLayout_typeName(dq_layout(self)), dq_stride(self));
 
         return false;
     }
 
-    any slot = Deque_peekLast(self);
+    any slot = Deque_peekLast(selfHandle);
 
     if(!slot)
         return false;
@@ -720,28 +741,29 @@ bool Deque_peekLastCopyOut(const Deque *self, any dest, bytes elemBytes, string 
     return true;
 }
 
-bool Deque_popFirstCopyOut(Deque *self, any dest, bytes elemBytes, string typeName)
+bool Deque_popFirstCopyOut(Deque selfHandle, any dest, bytes elemBytes, string typeName)
 {
-    if(!self)
+    DequeData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return false;
 
-    if(dest && elemBytes != Deque_stride(self)) {
+    if(dest && elemBytes != dq_stride(self)) {
         THROW("Deque_popFirstAs: width %zu for '%s' does not match '%s' stride %zu",
               elemBytes, typeName ? typeName : "unknown",
-              Deque_typeName(self), Deque_stride(self));
+              ElementLayout_typeName(dq_layout(self)), dq_stride(self));
 
         return false;
     }
 
-    Collection *c = (Collection*) self;
+    CollectionData *c = (CollectionData*) self;
     u32 active = DqColl_activeCount(c);
 
     if(active == 0)
         return false;
 
-    bytes stride = Deque_stride(self);
+    bytes stride = dq_stride(self);
 
-    if(Deque_kind(self) == DEQUE_KIND_ARRAY) {
+    if(dq_kind(self) == DEQUE_KIND_ARRAY) {
         u32 cap = DqColl_capacity(c);
         u32 head = DqColl_head(c);
         u8 *buf = DqColl_data(c);
@@ -763,7 +785,7 @@ bool Deque_popFirstCopyOut(Deque *self, any dest, bytes elemBytes, string typeNa
         return true;
     }
 
-    if(Deque_kind(self) == DEQUE_KIND_LINKED) {
+    if(dq_kind(self) == DEQUE_KIND_LINKED) {
         DequeNode *head = Dq_headNode(self);
 
         if(!head)
@@ -781,7 +803,7 @@ bool Deque_popFirstCopyOut(Deque *self, any dest, bytes elemBytes, string typeNa
             Dq_setTailNode(self, nullptr);
 
         DqColl_setActiveCount(c, active - 1u);
-        MemoryArena_free(Deque_arena(self), head);
+        MemoryArena_free(dq_arena(self), head);
 
         return true;
     }
@@ -789,28 +811,29 @@ bool Deque_popFirstCopyOut(Deque *self, any dest, bytes elemBytes, string typeNa
     return false;
 }
 
-bool Deque_popLastCopyOut(Deque *self, any dest, bytes elemBytes, string typeName)
+bool Deque_popLastCopyOut(Deque selfHandle, any dest, bytes elemBytes, string typeName)
 {
-    if(!self)
+    DequeData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return false;
 
-    if(dest && elemBytes != Deque_stride(self)) {
+    if(dest && elemBytes != dq_stride(self)) {
         THROW("Deque_popLastAs: width %zu for '%s' does not match '%s' stride %zu",
               elemBytes, typeName ? typeName : "unknown",
-              Deque_typeName(self), Deque_stride(self));
+              ElementLayout_typeName(dq_layout(self)), dq_stride(self));
 
         return false;
     }
 
-    Collection *c = (Collection*) self;
+    CollectionData *c = (CollectionData*) self;
     u32 active = DqColl_activeCount(c);
 
     if(active == 0)
         return false;
 
-    bytes stride = Deque_stride(self);
+    bytes stride = dq_stride(self);
 
-    if(Deque_kind(self) == DEQUE_KIND_ARRAY) {
+    if(dq_kind(self) == DEQUE_KIND_ARRAY) {
         u32 cap = DqColl_capacity(c);
         u8 *buf = DqColl_data(c);
 
@@ -830,7 +853,7 @@ bool Deque_popLastCopyOut(Deque *self, any dest, bytes elemBytes, string typeNam
         return true;
     }
 
-    if(Deque_kind(self) == DEQUE_KIND_LINKED) {
+    if(dq_kind(self) == DEQUE_KIND_LINKED) {
         DequeNode *tail = Dq_tailNode(self);
 
         if(!tail)
@@ -848,7 +871,7 @@ bool Deque_popLastCopyOut(Deque *self, any dest, bytes elemBytes, string typeNam
             Dq_setHeadNode(self, nullptr);
 
         DqColl_setActiveCount(c, active - 1u);
-        MemoryArena_free(Deque_arena(self), tail);
+        MemoryArena_free(dq_arena(self), tail);
 
         return true;
     }
@@ -856,29 +879,30 @@ bool Deque_popLastCopyOut(Deque *self, any dest, bytes elemBytes, string typeNam
     return false;
 }
 
-bool Deque_removeFirst(Deque *self)
+bool Deque_removeFirst(Deque selfHandle)
 {
-    return Deque_popFirstCopyOut(self, nullptr, 0, nullptr);
+    return Deque_popFirstCopyOut(selfHandle, nullptr, 0, nullptr);
 }
 
-bool Deque_removeLast(Deque *self)
+bool Deque_removeLast(Deque selfHandle)
 {
-    return Deque_popLastCopyOut(self, nullptr, 0, nullptr);
+    return Deque_popLastCopyOut(selfHandle, nullptr, 0, nullptr);
 }
 
 ;;HOTCODE
-any Deque_get(const Deque *self, bytes index)
+any Deque_get(Deque selfHandle, bytes index)
 {
-    if(!self)
+    DequeData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return nullptr;
 
-    const Collection *c = (const Collection*) self;
+    const CollectionData *c = (const CollectionData*) self;
     u32 active = DqColl_activeCount(c);
 
     if(index >= (bytes) active)
         return nullptr;
 
-    if(Deque_kind(self) == DEQUE_KIND_ARRAY) {
+    if(dq_kind(self) == DEQUE_KIND_ARRAY) {
         u32 cap = DqColl_capacity(c);
         u8 *buf = DqColl_data(c);
 
@@ -887,10 +911,10 @@ any Deque_get(const Deque *self, bytes index)
 
         bytes phys = ((bytes) DqColl_head(c) + index) % (bytes) cap;
 
-        return buf + (phys * Deque_stride(self));
+        return buf + (phys * dq_stride(self));
     }
 
-    if(Deque_kind(self) == DEQUE_KIND_LINKED) {
+    if(dq_kind(self) == DEQUE_KIND_LINKED) {
         DequeNode *cur = nullptr;
 
         if(index <= ((bytes) active >> 1u)) {
@@ -920,20 +944,21 @@ any Deque_get(const Deque *self, bytes index)
     return nullptr;
 }
 
-bool Deque_copyOut(const Deque *self, bytes index, any dest, bytes elemBytes, string typeName)
+bool Deque_copyOut(Deque selfHandle, bytes index, any dest, bytes elemBytes, string typeName)
 {
-    if(!self || !dest)
+    DequeData *self = selfHandle.pointer;
+    if(!self || self == FREED || !dest)
         return false;
 
-    if(elemBytes != Deque_stride(self)) {
+    if(elemBytes != dq_stride(self)) {
         THROW("Deque_getAs: width %zu for '%s' does not match '%s' stride %zu",
               elemBytes, typeName ? typeName : "unknown",
-              Deque_typeName(self), Deque_stride(self));
+              ElementLayout_typeName(dq_layout(self)), dq_stride(self));
 
         return false;
     }
 
-    any slot = Deque_get(self, index);
+    any slot = Deque_get(selfHandle, index);
 
     if(!slot)
         return false;
@@ -943,15 +968,16 @@ bool Deque_copyOut(const Deque *self, bytes index, any dest, bytes elemBytes, st
     return true;
 }
 
-fn Deque_clear(Deque *self)
+fn Deque_clear(Deque selfHandle)
 {
-    if(!self)
+    DequeData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return;
 
-    Collection *c = (Collection*) self;
+    CollectionData *c = (CollectionData*) self;
 
-    if(Deque_kind(self) == DEQUE_KIND_LINKED) {
-        MemoryArena *arena = Deque_arena(self);
+    if(dq_kind(self) == DEQUE_KIND_LINKED) {
+        MemoryArena *arena = dq_arena(self);
         DequeNode *cur = Dq_headNode(self);
 
         while(cur) {
@@ -968,18 +994,19 @@ fn Deque_clear(Deque *self)
     DqColl_setHead(c, 0);
 }
 
-bool Deque_reserve(Deque *self, bytes minCapacity)
+bool Deque_reserve(Deque selfHandle, bytes minCapacity)
 {
-    if(!self)
+    DequeData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return false;
 
-    if(Deque_kind(self) == DEQUE_KIND_LINKED)
+    if(dq_kind(self) == DEQUE_KIND_LINKED)
         return true;
 
-    if(Deque_kind(self) != DEQUE_KIND_ARRAY)
+    if(dq_kind(self) != DEQUE_KIND_ARRAY)
         return false;
 
-    Collection *c = (Collection*) self;
+    CollectionData *c = (CollectionData*) self;
 
     if(minCapacity <= (bytes) DqColl_capacity(c))
         return true;
@@ -988,17 +1015,18 @@ bool Deque_reserve(Deque *self, bytes minCapacity)
 }
 
 ;;DECONSTRUCT
-fn Deque_free(Deque *self)
+fn Deque_releaseBacking(Deque selfHandle)
 {
-    if(!self)
+    DequeData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return;
 
-    MemoryArena *arena = Deque_arena(self);
-    Collection *c = (Collection*) self;
+    MemoryArena *arena = dq_arena(self);
+    CollectionData *c = (CollectionData*) self;
 
-    if(Deque_kind(self) == DEQUE_KIND_LINKED) {
-        Deque_clear(self);
-    } else if(Deque_kind(self) == DEQUE_KIND_ARRAY) {
+    if(dq_kind(self) == DEQUE_KIND_LINKED) {
+        Deque_clear(selfHandle);
+    } else if(dq_kind(self) == DEQUE_KIND_ARRAY) {
         u8 *buf = DqColl_data(c);
 
         if(buf) {
@@ -1006,63 +1034,75 @@ fn Deque_free(Deque *self)
             DqColl_setData(c, nullptr);
         }
     }
-
-    MemoryArena_free(arena, self);
 }
 
-bytes Deque_count(const Deque *self)
+bytes Deque_count(Deque selfHandle)
 {
-    if(!self)
+    DequeData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return 0;
 
-    return (bytes) DqColl_activeCount((const Collection*) self);
+    return (bytes) DqColl_activeCount((const CollectionData*) self);
 }
 
-bytes Deque_size(const Deque *self)
+bytes Deque_size(Deque selfHandle)
 {
-    return Deque_count(self);
+    return Deque_count(selfHandle);
 }
 
-bytes Deque_length(const Deque *self)
+bytes Deque_length(Deque selfHandle)
 {
-    return Deque_count(self);
+    return Deque_count(selfHandle);
 }
 
-bytes Deque_capacity(const Deque *self)
+bytes Deque_capacity(Deque selfHandle)
 {
-    if(!self)
+    DequeData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return 0;
 
-    if(Deque_kind(self) == DEQUE_KIND_LINKED)
-        return Deque_count(self);
+    if(dq_kind(self) == DEQUE_KIND_LINKED)
+        return Deque_count(selfHandle);
 
-    return (bytes) DqColl_capacity((const Collection*) self);
+    return (bytes) DqColl_capacity((const CollectionData*) self);
 }
 
-bool Deque_isEmpty(const Deque *self)
+bool Deque_isEmpty(Deque selfHandle)
 {
-    return Deque_count(self) == 0;
+    return Deque_count(selfHandle) == 0;
 }
 
-bytes Deque_stride(const Deque *self)
+bytes Deque_stride(Deque selfHandle)
 {
-    if(!self)
+    DequeData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return 0;
 
-    return ElementLayout_stride(Deque_layout(self));
+    return dq_stride(self);
 }
 
-string Deque_typeName(const Deque *self)
+string Deque_typeName(Deque selfHandle)
 {
-    if(!self)
+    DequeData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return "nullptr";
 
-    return ElementLayout_typeName(Deque_layout(self));
+    return ElementLayout_typeName(dq_layout(self));
 }
 
-string Deque_kindName(const Deque *self)
+;;GETTER
+DequeKind Deque_kind(Deque selfHandle)
 {
-    DequeKind k = Deque_kind(self);
+    DequeData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return DEQUE_KIND_UNKNOWN;
+
+    return (*self).kind;
+}
+
+string Deque_kindName(Deque selfHandle)
+{
+    DequeKind k = Deque_kind(selfHandle);
 
     if(k == DEQUE_KIND_ARRAY)
         return "ArrayDeque";
@@ -1073,16 +1113,37 @@ string Deque_kindName(const Deque *self)
     return "UnknownDeque";
 }
 
-;;TEST
-u64 Deque_exhaustionCount(const Deque *self)
+;;GETTER
+MemoryArena *Deque_arena(Deque selfHandle)
 {
-    if(!self)
-        return 0;
+    DequeData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return nullptr;
 
-    return Collection_exhaustionCount((const Collection*) self);
+    return (*self).arena;
 }
 
-fn Deque_toString(const Deque *self, utf8 *dest, bytes cap, bool *outTruncated)
+;;GETTER
+ElementLayout Deque_layout(Deque selfHandle)
+{
+    DequeData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return ElementLayout_make(0, 0, nullptr);
+
+    return (*self).layout;
+}
+
+;;TEST
+u64 Deque_exhaustionCount(Deque selfHandle)
+{
+    DequeData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return 0;
+
+    return collection_exhaustionCount((const CollectionData*) self);
+}
+
+fn Deque_toString(Deque selfHandle, utf8 *dest, bytes cap, bool *outTruncated)
 {
     if(!dest || cap == 0) {
         if(outTruncated)
@@ -1091,7 +1152,8 @@ fn Deque_toString(const Deque *self, utf8 *dest, bytes cap, bool *outTruncated)
         return;
     }
 
-    if(!self) {
+    DequeData *self = selfHandle.pointer;
+    if(!self || self == FREED) {
         i32 needed = snprintf(dest, cap, "Deque(nullptr)");
         formatWrite(dest, cap, outTruncated, needed);
 
@@ -1099,14 +1161,14 @@ fn Deque_toString(const Deque *self, utf8 *dest, bytes cap, bool *outTruncated)
     }
 
     i32 needed = snprintf(dest, cap, "%s<%s>(count=%zu, capacity=%zu)",
-                          Deque_kindName(self),
-                          Deque_typeName(self),
-                          Deque_count(self),
-                          Deque_capacity(self));
+                          Deque_kindName(selfHandle),
+                          Deque_typeName(selfHandle),
+                          Deque_count(selfHandle),
+                          Deque_capacity(selfHandle));
     formatWrite(dest, cap, outTruncated, needed);
 }
 
-fn Deque_toStringStruct(const Deque *self, utf8 *dest, bytes cap, bool *outTruncated)
+fn Deque_toStringStruct(Deque selfHandle, utf8 *dest, bytes cap, bool *outTruncated)
 {
     if(!dest || cap == 0) {
         if(outTruncated)
@@ -1115,7 +1177,8 @@ fn Deque_toStringStruct(const Deque *self, utf8 *dest, bytes cap, bool *outTrunc
         return;
     }
 
-    if(!self) {
+    DequeData *self = selfHandle.pointer;
+    if(!self || self == FREED) {
         i32 needed = snprintf(dest, cap, "Deque{nullptr}");
         formatWrite(dest, cap, outTruncated, needed);
 
@@ -1124,11 +1187,11 @@ fn Deque_toStringStruct(const Deque *self, utf8 *dest, bytes cap, bool *outTrunc
 
     i32 needed = snprintf(dest, cap,
                           "Deque{kind=%s, type=%s, stride=%zu, count=%zu, capacity=%zu, exhausted=%llu}",
-                          Deque_kindName(self),
-                          Deque_typeName(self),
-                          Deque_stride(self),
-                          Deque_count(self),
-                          Deque_capacity(self),
-                          (u64) Deque_exhaustionCount(self));
+                          Deque_kindName(selfHandle),
+                          Deque_typeName(selfHandle),
+                          Deque_stride(selfHandle),
+                          Deque_count(selfHandle),
+                          Deque_capacity(selfHandle),
+                          (u64) Deque_exhaustionCount(selfHandle));
     formatWrite(dest, cap, outTruncated, needed);
 }

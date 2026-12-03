@@ -32,7 +32,7 @@ typedef struct IoTaskItem {
  * bool running              - true while worker thread is alive
  * bool stopRequested        - true when teardown has been requested
  */
-struct IoThread {
+struct IoThreadData {
     thread worker;
     pthread_mutex_t mutex;
     pthread_cond_t wakeCond;

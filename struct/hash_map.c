@@ -72,6 +72,49 @@
  * ============================================================================
  */
 
+;;GETTER
+static inline const MapOps *hmMap_ops(const MapData *x)
+{
+    return (*x).ops;
+}
+
+;;GETTER
+static inline MemoryArena *hmMap_arena(const MapData *x)
+{
+    return (*x).arena;
+}
+
+;;GETTER
+static inline ElementLayout hmMap_keyLayout(const MapData *x)
+{
+    return (*x).keyLayout;
+}
+
+;;GETTER
+static inline ElementLayout hmMap_valLayout(const MapData *x)
+{
+    return (*x).valLayout;
+}
+
+;;GETTER
+static inline MapKind hmOps_kind(const MapOps *ops)
+{
+    return (*ops).kind;
+}
+
+;;GETTER
+static inline MapData *hmObj_base(HashMapData *obj)
+{
+    return &(*obj).base;
+}
+
+;;GETTER
+static inline const MapData *hmObj_baseConst(const HashMapData *obj)
+{
+    return &(*obj).base;
+}
+
+
 static const u8 HM_STATE_EMPTY = 0u;
 static const u8 HM_STATE_OCCUPIED = 1u;
 static const u8 HM_STATE_DELETED = 2u;
@@ -81,85 +124,85 @@ static SpinLock s_hashMapOpsLock = SPIN_LOCK_INIT;
 static atomic_bool s_hashMapOpsReady = false;
 
 ;;GETTER
-static inline bytes Hm_keyOffset(const HashMap *hm)
+static inline bytes Hm_keyOffset(const HashMapData *hm)
 {
     return (*hm).keyOffset;
 }
 
 ;;SETTER
-static inline fn Hm_setKeyOffset(HashMap *hm, bytes off)
+static inline fn Hm_setKeyOffset(HashMapData *hm, bytes off)
 {
     (*hm).keyOffset = off;
 }
 
 ;;GETTER
-static inline bytes Hm_valOffset(const HashMap *hm)
+static inline bytes Hm_valOffset(const HashMapData *hm)
 {
     return (*hm).valOffset;
 }
 
 ;;SETTER
-static inline fn Hm_setValOffset(HashMap *hm, bytes off)
+static inline fn Hm_setValOffset(HashMapData *hm, bytes off)
 {
     (*hm).valOffset = off;
 }
 
 ;;GETTER
-static inline bytes Hm_slotStride(const HashMap *hm)
+static inline bytes Hm_slotStride(const HashMapData *hm)
 {
     return (*hm).slotStride;
 }
 
 ;;SETTER
-static inline fn Hm_setSlotStride(HashMap *hm, bytes stride)
+static inline fn Hm_setSlotStride(HashMapData *hm, bytes stride)
 {
     (*hm).slotStride = stride;
 }
 
 ;;GETTER
-static inline u32 Hm_tombstones(const HashMap *hm)
+static inline u32 Hm_tombstones(const HashMapData *hm)
 {
     return (*hm).tombstones;
 }
 
 ;;SETTER
-static inline fn Hm_setTombstones(HashMap *hm, u32 tombs)
+static inline fn Hm_setTombstones(HashMapData *hm, u32 tombs)
 {
     (*hm).tombstones = tombs;
 }
 
 ;;GETTER
-static inline u32 HmColl_activeCount(const Collection *c)
+static inline u32 HmColl_activeCount(const CollectionData *c)
 {
     return (*c).activeCount;
 }
 
 ;;SETTER
-static inline fn HmColl_setActiveCount(Collection *c, u32 count)
+static inline fn HmColl_setActiveCount(CollectionData *c, u32 count)
 {
     (*c).activeCount = count;
 }
 
 ;;GETTER
-static inline u32 HmColl_capacity(const Collection *c)
+static inline u32 HmColl_capacity(const CollectionData *c)
 {
     return (*c).capacity;
 }
 
 ;;SETTER
-static inline fn HmColl_setCapacity(Collection *c, u32 cap)
+static inline fn HmColl_setCapacity(CollectionData *c, u32 cap)
 {
     (*c).capacity = cap;
 }
 
 ;;GETTER
-static inline u8 *HmColl_data(const Collection *c)
+static inline u8 *HmColl_data(const CollectionData *c)
 {
     return (*c).data;
 }
 
 ;;SETTER
-static inline fn HmColl_setData(Collection *c, u8 *data)
+static inline fn HmColl_setData(CollectionData *c, u8 *data)
 {
     (*c).data = data;
 }
@@ -177,7 +220,7 @@ static bytes pow2Capacity(bytes requested)
     return cap;
 }
 
-static inline u8 *hmSlot(const HashMap *hm, u8 *base, bytes index)
+static inline u8 *hmSlot(const HashMapData *hm, u8 *base, bytes index)
 {
     return base + (index * Hm_slotStride(hm));
 }
@@ -205,10 +248,10 @@ static inline fn hmSetSlotState(u8 *slot, u8 state)
     slot[sizeof(u64)] = state;
 }
 
-static bool hashMapRehash(HashMap *hm, bytes newCap)
+static bool hashMapRehash(HashMapData *hm, bytes newCap)
 {
     if(newCap == 0 || newCap > (bytes) UINT32_MAX) {
-        (discard) Collection_reportExhaustion((Collection*) hm, SIZE_MAX);
+        (discard) collection_reportExhaustion((CollectionData*) hm, SIZE_MAX);
 
         return false;
     }
@@ -217,23 +260,23 @@ static bool hashMapRehash(HashMap *hm, bytes newCap)
     bytes totalBytes = 0;
 
     if(ckd_mul(&totalBytes, newCap, slotStride)) {
-        (discard) Collection_reportExhaustion((Collection*) hm, SIZE_MAX);
+        (discard) collection_reportExhaustion((CollectionData*) hm, SIZE_MAX);
 
         return false;
     }
 
-    MemoryArena *arena = Map_arena((const Map*) hm);
+    MemoryArena *arena = hmMap_arena(hmObj_baseConst(hm));
     u8 *nextData = (u8*) MemoryArena_alloc(arena, TYPE_HASH_MAP, totalBytes);
 
     if(!nextData) {
-        (discard) Collection_reportExhaustion((Collection*) hm, totalBytes);
+        (discard) collection_reportExhaustion((CollectionData*) hm, totalBytes);
 
         return false;
     }
 
     memset(nextData, 0, totalBytes);
 
-    Collection *c = (Collection*) hm;
+    CollectionData *c = (CollectionData*) hm;
     bytes oldCap = (bytes) HmColl_capacity(c);
     u8 *oldData = HmColl_data(c);
     bytes mask = newCap - 1u;
@@ -263,9 +306,9 @@ static bool hashMapRehash(HashMap *hm, bytes newCap)
     return true;
 }
 
-static bool hashMapEnsureLoad(HashMap *hm)
+static bool hashMapEnsureLoad(HashMapData *hm)
 {
-    Collection *c = (Collection*) hm;
+    CollectionData *c = (CollectionData*) hm;
     bytes cap = (bytes) HmColl_capacity(c);
     bytes active = (bytes) HmColl_activeCount(c);
     bytes used = active + (bytes) Hm_tombstones(hm);
@@ -286,21 +329,46 @@ static bool hashMapEnsureLoad(HashMap *hm)
     return hashMapRehash(hm, targetCap);
 }
 
-static bytes hashMapCount(const Map *self)
+static bytes hashMapCount(const MapData *self)
 {
     if(!self)
         return 0;
 
-    return (bytes) HmColl_activeCount((const Collection*) self);
+    return (bytes) HmColl_activeCount((const CollectionData*) self);
 }
 
-static bytes hashMapCapacity(const Map *self)
+static bytes hashMapCapacity(const MapData *self)
 {
     if(!self)
         return 0;
 
-    return (bytes) HmColl_capacity((const Collection*) self);
+    return (bytes) HmColl_capacity((const CollectionData*) self);
 }
+
+static bool hashMapIsKind(const MapData *self)
+{
+    if(!self)
+        return false;
+
+    const MapOps *ops = hmMap_ops(self);
+
+    if(!ops)
+        return false;
+
+    return hmOps_kind(ops) == MAP_KIND_HASH;
+}
+
+static bool hashMapPutBytesRaw(MapData *self, const_any key, bytes keyBytes, const_any val, bytes valBytes);
+static any hashMapEmplaceBytesRaw(MapData *self, const_any key, bytes keyBytes, bool *outInserted);
+static any hashMapGetBytesRaw(const MapData *self, const_any key, bytes keyBytes);
+static bool hashMapContainsKeyBytesRaw(const MapData *self, const_any key, bytes keyBytes);
+static bool hashMapRemoveBytesRaw(MapData *self, const_any key, bytes keyBytes);
+static fn hashMapClearRaw(MapData *self);
+static bool hashMapReserveRaw(MapData *self, bytes minCapacity);
+static List hashMapKeysRaw(const MapData *self);
+static List hashMapValuesRaw(const MapData *self);
+static fn hashMapForEachRaw(MapData *self, MapVisitFn visit, any userdata);
+static fn hashMapReleaseBackingRaw(MapData *self);
 
 static const MapOps *hashMapOps()
 {
@@ -312,19 +380,19 @@ static const MapOps *hashMapOps()
     if(!atomic_load_explicit(&s_hashMapOpsReady, memory_order_relaxed)) {
         MapOps_setKind(&s_hashMapOps, MAP_KIND_HASH);
         MapOps_setKindName(&s_hashMapOps, "HashMap");
-        MapOps_setPutBytes(&s_hashMapOps, HashMap_putBytes);
-        MapOps_setEmplaceBytes(&s_hashMapOps, HashMap_emplaceBytes);
-        MapOps_setGetBytes(&s_hashMapOps, HashMap_getBytes);
-        MapOps_setContainsBytes(&s_hashMapOps, HashMap_containsKeyBytes);
-        MapOps_setRemoveBytes(&s_hashMapOps, HashMap_removeBytes);
-        MapOps_setClear(&s_hashMapOps, HashMap_clear);
-        MapOps_setReserve(&s_hashMapOps, HashMap_reserve);
-        MapOps_setKeys(&s_hashMapOps, HashMap_keys);
-        MapOps_setValues(&s_hashMapOps, HashMap_values);
-        MapOps_setForEach(&s_hashMapOps, HashMap_forEach);
+        MapOps_setPutBytes(&s_hashMapOps, hashMapPutBytesRaw);
+        MapOps_setEmplaceBytes(&s_hashMapOps, hashMapEmplaceBytesRaw);
+        MapOps_setGetBytes(&s_hashMapOps, hashMapGetBytesRaw);
+        MapOps_setContainsBytes(&s_hashMapOps, hashMapContainsKeyBytesRaw);
+        MapOps_setRemoveBytes(&s_hashMapOps, hashMapRemoveBytesRaw);
+        MapOps_setClear(&s_hashMapOps, hashMapClearRaw);
+        MapOps_setReserve(&s_hashMapOps, hashMapReserveRaw);
+        MapOps_setKeys(&s_hashMapOps, hashMapKeysRaw);
+        MapOps_setValues(&s_hashMapOps, hashMapValuesRaw);
+        MapOps_setForEach(&s_hashMapOps, hashMapForEachRaw);
         MapOps_setCount(&s_hashMapOps, hashMapCount);
         MapOps_setCapacity(&s_hashMapOps, hashMapCapacity);
-        MapOps_setDestroy(&s_hashMapOps, HashMap_free);
+        MapOps_setDestroy(&s_hashMapOps, hashMapReleaseBackingRaw);
         atomic_store_explicit(&s_hashMapOpsReady, true, memory_order_release);
     }
 
@@ -334,15 +402,15 @@ static const MapOps *hashMapOps()
 }
 
 ;;CONSTRUCTOR
-Map *HashMap_newLayout(ElementLayout keyLayout, ElementLayout valLayout,
-                       bytes initialCapacity, MemoryArena *arena)
+Map HashMap_newLayout(ElementLayout keyLayout, ElementLayout valLayout,
+                      bytes initialCapacity, MemoryArena *arena)
 {
     if(!ElementLayout_isValid(keyLayout) || !ElementLayout_isValid(valLayout)) {
         THROW("HashMap: invalid layout for <%s, %s>",
               ElementLayout_typeName(keyLayout),
               ElementLayout_typeName(valLayout));
 
-        return nullptr;
+        return Map_zero();
     }
 
     bytes req = initialCapacity == 0 ? (bytes) HASH_MAP_DEFAULT_CAPACITY : initialCapacity;
@@ -351,28 +419,28 @@ Map *HashMap_newLayout(ElementLayout keyLayout, ElementLayout valLayout,
     if(cap == 0) {
         (discard) Struct_reportConstructionExhaustion("HashMap", req);
 
-        return nullptr;
+        return Map_zero();
     }
 
     MemoryArena *targetArena = arena ? arena : Re_arena();
 
     if(!targetArena)
-        return nullptr;
+        return Map_zero();
 
-    HashMap *hm = (HashMap*) MemoryArena_alloc(targetArena, TYPE_HASH_MAP, sizeof(HashMap));
+    HashMapData *hm = (HashMapData*) Memory_alloc(TYPE_HASH_MAP, targetArena, sizeof(HashMapData));
 
     if(!hm) {
-        (discard) Struct_reportConstructionExhaustion("HashMap", sizeof(HashMap));
+        (discard) Struct_reportConstructionExhaustion("HashMap", sizeof(HashMapData));
 
-        return nullptr;
+        return Map_zero();
     }
 
-    Map *map = (Map*) hm;
+    MapData *map = hmObj_base(hm);
 
     if(!Map_initBase(map, TYPE_HASH_MAP, hashMapOps(), keyLayout, valLayout, targetArena)) {
         (discard) MemoryArena_free(targetArena, hm);
 
-        return nullptr;
+        return Map_zero();
     }
 
     bytes keyAlign = ElementLayout_alignment(keyLayout);
@@ -398,40 +466,45 @@ Map *HashMap_newLayout(ElementLayout keyLayout, ElementLayout valLayout,
         (discard) Struct_reportConstructionExhaustion("HashMap", cap * slotStride);
         (discard) MemoryArena_free(targetArena, hm);
 
-        return nullptr;
+        return Map_zero();
     }
 
-    return map;
+    Map out;
+    out.id = TYPE_HASH_MAP;
+    out.pointer = map;
+
+    return out;
 }
 
-bool HashMap_isHashMap(const Map *self)
+bool HashMap_isHashMap(Map selfHandle)
 {
-    if(!self)
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return false;
 
-    return Map_kind(self) == MAP_KIND_HASH;
+    return hashMapIsKind(self);
 }
 
-any HashMap_emplaceBytes(Map *self, const_any key, bytes keyBytes, bool *outInserted)
+static any hashMapEmplaceBytesRaw(MapData *self, const_any key, bytes keyBytes, bool *outInserted)
 {
     if(outInserted)
         *outInserted = false;
 
-    if(!HashMap_isHashMap(self) || !key)
+    if(!hashMapIsKind(self) || !key)
         return nullptr;
 
-    ElementLayout keyLayout = Map_keyLayout(self);
-    ElementLayout valLayout = Map_valLayout(self);
+    ElementLayout keyLayout = hmMap_keyLayout(self);
+    ElementLayout valLayout = hmMap_valLayout(self);
 
     if(keyBytes != ElementLayout_stride(keyLayout))
         return nullptr;
 
-    HashMap *hm = (HashMap*) self;
+    HashMapData *hm = (HashMapData*) self;
 
     if(!hashMapEnsureLoad(hm))
         return nullptr;
 
-    Collection *c = (Collection*) self;
+    CollectionData *c = (CollectionData*) self;
     bytes cap = (bytes) HmColl_capacity(c);
     u8 *data = HmColl_data(c);
     u64 hash = ElementLayout_hash(keyLayout, key);
@@ -478,15 +551,15 @@ any HashMap_emplaceBytes(Map *self, const_any key, bytes keyBytes, bool *outInse
     return nullptr;
 }
 
-bool HashMap_putBytes(Map *self, const_any key, bytes keyBytes, const_any val, bytes valBytes)
+static bool hashMapPutBytesRaw(MapData *self, const_any key, bytes keyBytes, const_any val, bytes valBytes)
 {
-    if(!HashMap_isHashMap(self) || !key || !val)
+    if(!hashMapIsKind(self) || !key || !val)
         return false;
 
-    if(valBytes != Map_valStride(self))
+    if(valBytes != ElementLayout_stride(hmMap_valLayout(self)))
         return false;
 
-    any valSlot = HashMap_emplaceBytes(self, key, keyBytes, nullptr);
+    any valSlot = hashMapEmplaceBytesRaw(self, key, keyBytes, nullptr);
 
     if(!valSlot)
         return false;
@@ -497,18 +570,18 @@ bool HashMap_putBytes(Map *self, const_any key, bytes keyBytes, const_any val, b
 }
 
 ;;HOTCODE
-any HashMap_getBytes(const Map *self, const_any key, bytes keyBytes)
+static any hashMapGetBytesRaw(const MapData *self, const_any key, bytes keyBytes)
 {
-    if(!HashMap_isHashMap(self) || !key)
+    if(!hashMapIsKind(self) || !key)
         return nullptr;
 
-    ElementLayout keyLayout = Map_keyLayout(self);
+    ElementLayout keyLayout = hmMap_keyLayout(self);
 
     if(keyBytes != ElementLayout_stride(keyLayout))
         return nullptr;
 
-    const HashMap *hm = (const HashMap*) self;
-    const Collection *c = (const Collection*) self;
+    const HashMapData *hm = (const HashMapData*) self;
+    const CollectionData *c = (const CollectionData*) self;
     bytes cap = (bytes) HmColl_capacity(c);
     u8 *data = HmColl_data(c);
 
@@ -539,23 +612,23 @@ any HashMap_getBytes(const Map *self, const_any key, bytes keyBytes)
     return nullptr;
 }
 
-bool HashMap_containsKeyBytes(const Map *self, const_any key, bytes keyBytes)
+static bool hashMapContainsKeyBytesRaw(const MapData *self, const_any key, bytes keyBytes)
 {
-    return HashMap_getBytes(self, key, keyBytes) != nullptr;
+    return hashMapGetBytesRaw(self, key, keyBytes) != nullptr;
 }
 
-bool HashMap_removeBytes(Map *self, const_any key, bytes keyBytes)
+static bool hashMapRemoveBytesRaw(MapData *self, const_any key, bytes keyBytes)
 {
-    if(!HashMap_isHashMap(self) || !key)
+    if(!hashMapIsKind(self) || !key)
         return false;
 
-    ElementLayout keyLayout = Map_keyLayout(self);
+    ElementLayout keyLayout = hmMap_keyLayout(self);
 
     if(keyBytes != ElementLayout_stride(keyLayout))
         return false;
 
-    HashMap *hm = (HashMap*) self;
-    Collection *c = (Collection*) self;
+    HashMapData *hm = (HashMapData*) self;
+    CollectionData *c = (CollectionData*) self;
     bytes cap = (bytes) HmColl_capacity(c);
     u8 *data = HmColl_data(c);
 
@@ -590,13 +663,13 @@ bool HashMap_removeBytes(Map *self, const_any key, bytes keyBytes)
     return false;
 }
 
-fn HashMap_clear(Map *self)
+static fn hashMapClearRaw(MapData *self)
 {
-    if(!HashMap_isHashMap(self))
+    if(!hashMapIsKind(self))
         return;
 
-    HashMap *hm = (HashMap*) self;
-    Collection *c = (Collection*) self;
+    HashMapData *hm = (HashMapData*) self;
+    CollectionData *c = (CollectionData*) self;
     u8 *data = HmColl_data(c);
     bytes cap = (bytes) HmColl_capacity(c);
 
@@ -607,40 +680,40 @@ fn HashMap_clear(Map *self)
     Hm_setTombstones(hm, 0);
 }
 
-bool HashMap_reserve(Map *self, bytes minCapacity)
+static bool hashMapReserveRaw(MapData *self, bytes minCapacity)
 {
-    if(!HashMap_isHashMap(self))
+    if(!hashMapIsKind(self))
         return false;
 
-    HashMap *hm = (HashMap*) self;
+    HashMapData *hm = (HashMapData*) self;
     bytes neededSlots = minCapacity + (minCapacity / 3u) + 2u;
     bytes targetCap = pow2Capacity(neededSlots);
 
     if(targetCap == 0) {
-        (discard) Collection_reportExhaustion((Collection*) self, SIZE_MAX);
+        (discard) collection_reportExhaustion((CollectionData*) self, SIZE_MAX);
 
         return false;
     }
 
-    if(targetCap <= (bytes) HmColl_capacity((const Collection*) self))
+    if(targetCap <= (bytes) HmColl_capacity((const CollectionData*) self))
         return true;
 
     return hashMapRehash(hm, targetCap);
 }
 
-List *HashMap_keys(const Map *self)
+static List hashMapKeysRaw(const MapData *self)
 {
-    if(!HashMap_isHashMap(self))
-        return nullptr;
+    if(!hashMapIsKind(self))
+        return List_zero();
 
-    const HashMap *hm = (const HashMap*) self;
-    const Collection *c = (const Collection*) self;
+    const HashMapData *hm = (const HashMapData*) self;
+    const CollectionData *c = (const CollectionData*) self;
     bytes active = (bytes) HmColl_activeCount(c);
-    ElementLayout keyLayout = Map_keyLayout(self);
-    List *out = ArrayList_newLayout(keyLayout, active, Map_arena(self));
+    ElementLayout keyLayout = hmMap_keyLayout(self);
+    List out = ArrayList_newLayout(keyLayout, active, hmMap_arena(self));
 
-    if(!out)
-        return nullptr;
+    if(!out.pointer)
+        return List_zero();
 
     bytes cap = (bytes) HmColl_capacity(c);
     u8 *data = HmColl_data(c);
@@ -657,19 +730,19 @@ List *HashMap_keys(const Map *self)
     return out;
 }
 
-List *HashMap_values(const Map *self)
+static List hashMapValuesRaw(const MapData *self)
 {
-    if(!HashMap_isHashMap(self))
-        return nullptr;
+    if(!hashMapIsKind(self))
+        return List_zero();
 
-    const HashMap *hm = (const HashMap*) self;
-    const Collection *c = (const Collection*) self;
+    const HashMapData *hm = (const HashMapData*) self;
+    const CollectionData *c = (const CollectionData*) self;
     bytes active = (bytes) HmColl_activeCount(c);
-    ElementLayout valLayout = Map_valLayout(self);
-    List *out = ArrayList_newLayout(valLayout, active, Map_arena(self));
+    ElementLayout valLayout = hmMap_valLayout(self);
+    List out = ArrayList_newLayout(valLayout, active, hmMap_arena(self));
 
-    if(!out)
-        return nullptr;
+    if(!out.pointer)
+        return List_zero();
 
     bytes cap = (bytes) HmColl_capacity(c);
     u8 *data = HmColl_data(c);
@@ -686,13 +759,13 @@ List *HashMap_values(const Map *self)
     return out;
 }
 
-fn HashMap_forEach(Map *self, MapVisitFn visit, any userdata)
+static fn hashMapForEachRaw(MapData *self, MapVisitFn visit, any userdata)
 {
-    if(!HashMap_isHashMap(self) || !visit)
+    if(!hashMapIsKind(self) || !visit)
         return;
 
-    HashMap *hm = (HashMap*) self;
-    Collection *c = (Collection*) self;
+    HashMapData *hm = (HashMapData*) self;
+    CollectionData *c = (CollectionData*) self;
     bytes cap = (bytes) HmColl_capacity(c);
     u8 *data = HmColl_data(c);
     bytes keyOff = Hm_keyOffset(hm);
@@ -709,26 +782,111 @@ fn HashMap_forEach(Map *self, MapVisitFn visit, any userdata)
     }
 }
 
-;;DECONSTRUCT
-fn HashMap_free(Map *self)
+static fn hashMapReleaseBackingRaw(MapData *self)
 {
-    if(!self)
+    if(!hashMapIsKind(self))
         return;
 
-    if(!HashMap_isHashMap(self)) {
-        Map_free(self);
-
-        return;
-    }
-
-    Collection *c = (Collection*) self;
-    MemoryArena *arena = Map_arena(self);
+    CollectionData *c = (CollectionData*) self;
+    MemoryArena *arena = hmMap_arena(self);
     u8 *data = HmColl_data(c);
 
     if(data) {
         HmColl_setData(c, nullptr);
         (discard) MemoryArena_free(arena, data);
     }
+}
 
-    (discard) MemoryArena_free(arena, self);
+bool HashMap_putBytes(Map selfHandle, const_any key, bytes keyBytes, const_any val, bytes valBytes)
+{
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return false;
+
+    return hashMapPutBytesRaw(self, key, keyBytes, val, valBytes);
+}
+
+any HashMap_emplaceBytes(Map selfHandle, const_any key, bytes keyBytes, bool *outInserted)
+{
+    if(outInserted)
+        *outInserted = false;
+
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return nullptr;
+
+    return hashMapEmplaceBytesRaw(self, key, keyBytes, outInserted);
+}
+
+;;HOTCODE
+any HashMap_getBytes(Map selfHandle, const_any key, bytes keyBytes)
+{
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return nullptr;
+
+    return hashMapGetBytesRaw(self, key, keyBytes);
+}
+
+bool HashMap_containsKeyBytes(Map selfHandle, const_any key, bytes keyBytes)
+{
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return false;
+
+    return hashMapContainsKeyBytesRaw(self, key, keyBytes);
+}
+
+bool HashMap_removeBytes(Map selfHandle, const_any key, bytes keyBytes)
+{
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return false;
+
+    return hashMapRemoveBytesRaw(self, key, keyBytes);
+}
+
+fn HashMap_clear(Map selfHandle)
+{
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return;
+
+    hashMapClearRaw(self);
+}
+
+bool HashMap_reserve(Map selfHandle, bytes minCapacity)
+{
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return false;
+
+    return hashMapReserveRaw(self, minCapacity);
+}
+
+List HashMap_keys(Map selfHandle)
+{
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return List_zero();
+
+    return hashMapKeysRaw(self);
+}
+
+List HashMap_values(Map selfHandle)
+{
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return List_zero();
+
+    return hashMapValuesRaw(self);
+}
+
+fn HashMap_forEach(Map selfHandle, MapVisitFn visit, any userdata)
+{
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return;
+
+    hashMapForEachRaw(self, visit, userdata);
 }

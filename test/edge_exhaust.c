@@ -302,24 +302,24 @@ static bool reEdgeRunVector(u8 allocM, u8 freeM, u8 reactM, u8 strM, u8 vchM, u8
         if(ioM == 1u)
         {
             string p = "/tmp/vex_re_edge_io.tmp";
-            File *f = File_open(p, FILE_MODE_WRITE | FILE_MODE_CREATE | FILE_MODE_TRUNCATE);
-            if(!f || File_write(f, "re", 2) != 2 || !File_close(f))
+            File f = File_open(p, FILE_MODE_WRITE | FILE_MODE_CREATE | FILE_MODE_TRUNCATE);
+            if(!f.pointer || File_write(f, "re", 2) != 2 || !File_close(f))
                 ok = false;
             (discard) File_delete(p);
         }
         else if(ioM == 2u)
         {
-            if(File_open(nullptr, FILE_MODE_READ) != nullptr || File_exists(nullptr))
+            if(File_open(nullptr, FILE_MODE_READ).pointer != nullptr || File_exists(nullptr))
                 ok = false;
         }
         else if(ioM == 3u)
         {
-            if(File_seek(nullptr, -1))
+            if(File_seek(File_zero(), -1))
                 ok = false;
         }
         else
         {
-            if(File_open("/nonexistent/vex_re_edge_missing.bin", FILE_MODE_READ) != nullptr)
+            if(File_open("/nonexistent/vex_re_edge_missing.bin", FILE_MODE_READ).pointer != nullptr)
                 ok = false;
         }
     }

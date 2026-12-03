@@ -84,130 +84,127 @@ static inline fn StNode_setPads(StackNode *n)
 }
 
 ;;GETTER
-static inline StackNode *St_topNode(const Stack *s)
+static inline StackNode *St_topNode(const StackData *s)
 {
     return (*s).topNode;
 }
 
 ;;GETTER
-StackKind Stack_kind(const Stack *self)
+static inline StackKind st_kind(const StackData *self)
 {
-    if(!self)
-        return STACK_KIND_UNKNOWN;
-
     return (*self).kind;
 }
 
 ;;GETTER
-MemoryArena *Stack_arena(const Stack *self)
+static inline MemoryArena *st_arena(const StackData *self)
 {
-    if(!self)
-        return nullptr;
-
     return (*self).arena;
 }
 
 ;;GETTER
-ElementLayout Stack_layout(const Stack *self)
+static inline ElementLayout st_layout(const StackData *self)
 {
-    if(!self)
-        return ElementLayout_make(0, 0, nullptr);
-
     return (*self).layout;
 }
 
+;;GETTER
+static inline bytes st_stride(const StackData *self)
+{
+    return ElementLayout_stride((*self).layout);
+}
+
 ;;SETTER
-static inline fn St_setKind(Stack *s, StackKind kind)
+static inline fn St_setKind(StackData *s, StackKind kind)
 {
     (*s).kind = kind;
 }
 
 ;;SETTER
-static inline fn St_setArena(Stack *s, MemoryArena *arena)
+static inline fn St_setArena(StackData *s, MemoryArena *arena)
 {
     (*s).arena = arena;
 }
 
 ;;SETTER
-static inline fn St_setLayout(Stack *s, ElementLayout layout)
+static inline fn St_setLayout(StackData *s, ElementLayout layout)
 {
     (*s).layout = layout;
 }
 
 ;;SETTER
-static inline fn St_setTopNode(Stack *s, StackNode *node)
+static inline fn St_setTopNode(StackData *s, StackNode *node)
 {
     (*s).topNode = node;
 }
 
 ;;GETTER
-static inline u32 StColl_activeCount(const Collection *c)
+static inline u32 StColl_activeCount(const CollectionData *c)
 {
     return (*c).activeCount;
 }
 
 ;;GETTER
-static inline u32 StColl_capacity(const Collection *c)
+static inline u32 StColl_capacity(const CollectionData *c)
 {
     return (*c).capacity;
 }
 
 ;;GETTER
-static inline u8 *StColl_data(const Collection *c)
+static inline u8 *StColl_data(const CollectionData *c)
 {
     return (*c).data;
 }
 
 ;;SETTER
-static inline fn StColl_setTypeId(Collection *c, u64 typeId)
+static inline fn StColl_setTypeId(CollectionData *c, u64 typeId)
 {
     (*c).typeId = typeId;
 }
 
 ;;SETTER
-static inline fn StColl_setActiveCount(Collection *c, u32 count)
+static inline fn StColl_setActiveCount(CollectionData *c, u32 count)
 {
     (*c).activeCount = count;
 }
 
 ;;SETTER
-static inline fn StColl_setElementClass(Collection *c, u32 cls)
+static inline fn StColl_setElementClass(CollectionData *c, u32 cls)
 {
     (*c).elementClass = cls;
 }
 
 ;;SETTER
-static inline fn StColl_setStride(Collection *c, u32 stride)
+static inline fn StColl_setStride(CollectionData *c, u32 stride)
 {
     (*c).stride = stride;
 }
 
 ;;SETTER
-static inline fn StColl_setCapacity(Collection *c, u32 cap)
+static inline fn StColl_setCapacity(CollectionData *c, u32 cap)
 {
     (*c).capacity = cap;
 }
 
 ;;SETTER
-static inline fn StColl_setHead(Collection *c, u32 head)
+static inline fn StColl_setHead(CollectionData *c, u32 head)
 {
     (*c).head = head;
 }
 
 ;;SETTER
-static inline fn StColl_setData(Collection *c, u8 *data)
+static inline fn StColl_setData(CollectionData *c, u8 *data)
 {
     (*c).data = data;
 }
 
 ;;SETTER
-static inline fn StColl_setExhaustionCount(Collection *c, u64 count)
+static inline fn StColl_setExhaustionCount(CollectionData *c, u64 count)
 {
     (*c).exhaustionCount = count;
 }
 
 ;;SETTER
-static inline fn StColl_setExhaustionReported(Collection *c, bool rep)
+static inline fn StColl_setExhaustionReported(CollectionData *c, bool rep)
 {
     (*c).exhaustionReported = rep;
 }
@@ -226,7 +223,7 @@ static fn formatWrite(utf8 *dest, bytes cap, bool *outTruncated, i32 needed)
         dest[0] = '\0';
 }
 
-static fn initStackCollection(Collection *c, u64 typeId, bytes stride)
+static fn initStackCollection(CollectionData *c, u64 typeId, bytes stride)
 {
     StColl_setTypeId(c, typeId);
     StColl_setActiveCount(c, 0);
@@ -239,9 +236,9 @@ static fn initStackCollection(Collection *c, u64 typeId, bytes stride)
     StColl_setExhaustionReported(c, false);
 }
 
-static TryCode arrayStackGrow(Stack *self, bytes minCapacity)
+static TryCode arrayStackGrow(StackData *self, bytes minCapacity)
 {
-    Collection *c = (Collection*) self;
+    CollectionData *c = (CollectionData*) self;
     u32 oldCap = StColl_capacity(c);
     bytes newCap = oldCap == 0 ? ARRAY_STACK_DEFAULT_CAPACITY : (bytes) oldCap;
 
@@ -252,7 +249,7 @@ static TryCode arrayStackGrow(Stack *self, bytes minCapacity)
                 break;
             }
 
-            (discard) Collection_reportExhaustion(c, 0);
+            (discard) collection_reportExhaustion(c, 0);
 
             return TRY_OVERFLOW;
         }
@@ -261,25 +258,25 @@ static TryCode arrayStackGrow(Stack *self, bytes minCapacity)
     }
 
     if(newCap > (bytes) UINT32_MAX) {
-        (discard) Collection_reportExhaustion(c, 0);
+        (discard) collection_reportExhaustion(c, 0);
 
         return TRY_OVERFLOW;
     }
 
-    bytes stride = Stack_stride(self);
+    bytes stride = st_stride(self);
     bytes allocBytes = 0;
 
     if(ckd_mul(&allocBytes, newCap, stride)) {
-        (discard) Collection_reportExhaustion(c, 0);
+        (discard) collection_reportExhaustion(c, 0);
 
         return TRY_OVERFLOW;
     }
 
-    MemoryArena *arena = Stack_arena(self);
+    MemoryArena *arena = st_arena(self);
     u8 *newBuf = (u8*) Memory_alloc(TYPE_BYTE_ARRAY, arena, allocBytes);
 
     if(!newBuf) {
-        (discard) Collection_reportExhaustion(c, allocBytes);
+        (discard) collection_reportExhaustion(c, allocBytes);
 
         return TRY_NO_MEMORY;
     }
@@ -300,24 +297,24 @@ static TryCode arrayStackGrow(Stack *self, bytes minCapacity)
 }
 
 ;;CONSTRUCTOR
-Stack *ArrayStack_newLayout(ElementLayout layout, bytes initialCapacity, MemoryArena *arena)
+Stack ArrayStack_newLayout(ElementLayout layout, bytes initialCapacity, MemoryArena *arena)
 {
     if(!ElementLayout_isValid(layout)) {
         THROW("ArrayStack: invalid layout for '%s'", ElementLayout_typeName(layout));
 
-        return nullptr;
+        return Stack_zero();
     }
 
     if(initialCapacity > (bytes) UINT32_MAX) {
         THROW("ArrayStack: initial capacity %zu overflows u32", initialCapacity);
 
-        return nullptr;
+        return Stack_zero();
     }
 
     MemoryArena *targetArena = arena ? arena : Re_arena();
 
     if(!targetArena)
-        return nullptr;
+        return Stack_zero();
 
     bytes stride = ElementLayout_stride(layout);
     bytes cap = initialCapacity;
@@ -326,15 +323,15 @@ Stack *ArrayStack_newLayout(ElementLayout layout, bytes initialCapacity, MemoryA
     if(cap > 0 && ckd_mul(&allocBytes, cap, stride)) {
         THROW("ArrayStack: initial allocation overflow");
 
-        return nullptr;
+        return Stack_zero();
     }
 
-    Stack *s = (Stack*) Memory_alloc(TYPE_ARRAY_STACK, targetArena, sizeof(Stack));
+    StackData *s = (StackData*) Memory_alloc(TYPE_ARRAY_STACK, targetArena, sizeof(StackData));
 
     if(!s)
-        return nullptr;
+        return Stack_zero();
 
-    Collection *c = (Collection*) s;
+    CollectionData *c = (CollectionData*) s;
     initStackCollection(c, TYPE_ARRAY_STACK, stride);
     St_setKind(s, STACK_KIND_ARRAY);
     St_setArena(s, targetArena);
@@ -347,56 +344,72 @@ Stack *ArrayStack_newLayout(ElementLayout layout, bytes initialCapacity, MemoryA
         if(!buf) {
             MemoryArena_free(targetArena, s);
 
-            return nullptr;
+            return Stack_zero();
         }
 
         StColl_setData(c, buf);
         StColl_setCapacity(c, (u32) cap);
     }
 
-    return s;
+    Stack out;
+    out.id = TYPE_ARRAY_STACK;
+    out.pointer = s;
+
+    return out;
 }
 
 ;;CONSTRUCTOR
-Stack *LinkedStack_newLayout(ElementLayout layout, MemoryArena *arena)
+Stack LinkedStack_newLayout(ElementLayout layout, MemoryArena *arena)
 {
     if(!ElementLayout_isValid(layout)) {
         THROW("LinkedStack: invalid layout for '%s'", ElementLayout_typeName(layout));
 
-        return nullptr;
+        return Stack_zero();
     }
 
     MemoryArena *targetArena = arena ? arena : Re_arena();
 
     if(!targetArena)
-        return nullptr;
+        return Stack_zero();
 
-    Stack *s = (Stack*) Memory_alloc(TYPE_LINKED_STACK, targetArena, sizeof(Stack));
+    StackData *s = (StackData*) Memory_alloc(TYPE_LINKED_STACK, targetArena, sizeof(StackData));
 
     if(!s)
-        return nullptr;
+        return Stack_zero();
 
-    Collection *c = (Collection*) s;
+    CollectionData *c = (CollectionData*) s;
     initStackCollection(c, TYPE_LINKED_STACK, ElementLayout_stride(layout));
     St_setKind(s, STACK_KIND_LINKED);
     St_setArena(s, targetArena);
     St_setLayout(s, layout);
     St_setTopNode(s, nullptr);
 
-    return s;
+    Stack out;
+    out.id = TYPE_LINKED_STACK;
+    out.pointer = s;
+
+    return out;
 }
 
-bool ArrayStack_isArrayStack(const Stack *self)
+bool ArrayStack_isArrayStack(Stack selfHandle)
 {
-    return Stack_kind(self) == STACK_KIND_ARRAY;
+    StackData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return false;
+
+    return st_kind(self) == STACK_KIND_ARRAY;
 }
 
-bool LinkedStack_isLinkedStack(const Stack *self)
+bool LinkedStack_isLinkedStack(Stack selfHandle)
 {
-    return Stack_kind(self) == STACK_KIND_LINKED;
+    StackData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return false;
+
+    return st_kind(self) == STACK_KIND_LINKED;
 }
 
-static any stackEmplaceCode(Stack *self, TryCode *outCode)
+static any stackEmplaceCode(StackData *self, TryCode *outCode)
 {
     if(outCode)
         *outCode = TRY_NULL_ARG;
@@ -404,12 +417,12 @@ static any stackEmplaceCode(Stack *self, TryCode *outCode)
     if(!self)
         return nullptr;
 
-    Collection *c = (Collection*) self;
-    bytes stride = Stack_stride(self);
+    CollectionData *c = (CollectionData*) self;
+    bytes stride = st_stride(self);
     u32 active = StColl_activeCount(c);
 
     if(active == UINT32_MAX) {
-        (discard) Collection_reportExhaustion(c, 0);
+        (discard) collection_reportExhaustion(c, 0);
 
         if(outCode)
             *outCode = TRY_OVERFLOW;
@@ -417,7 +430,7 @@ static any stackEmplaceCode(Stack *self, TryCode *outCode)
         return nullptr;
     }
 
-    if(Stack_kind(self) == STACK_KIND_ARRAY) {
+    if(st_kind(self) == STACK_KIND_ARRAY) {
         u32 cap = StColl_capacity(c);
 
         if(active >= cap) {
@@ -441,12 +454,12 @@ static any stackEmplaceCode(Stack *self, TryCode *outCode)
         return slot;
     }
 
-    if(Stack_kind(self) == STACK_KIND_LINKED) {
+    if(st_kind(self) == STACK_KIND_LINKED) {
         bytes nodeBytes = sizeof(StackNode) + stride;
-        StackNode *node = (StackNode*) Memory_alloc(TYPE_LINKED_NODE, Stack_arena(self), nodeBytes);
+        StackNode *node = (StackNode*) Memory_alloc(TYPE_LINKED_NODE, st_arena(self), nodeBytes);
 
         if(!node) {
-            (discard) Collection_reportExhaustion(c, nodeBytes);
+            (discard) collection_reportExhaustion(c, nodeBytes);
 
             if(outCode)
                 *outCode = TRY_NO_MEMORY;
@@ -473,21 +486,26 @@ static any stackEmplaceCode(Stack *self, TryCode *outCode)
     return nullptr;
 }
 
-any Stack_emplace(Stack *self)
+any Stack_emplace(Stack selfHandle)
 {
+    StackData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return nullptr;
+
     TryCode code = TRY_OK;
 
     return stackEmplaceCode(self, &code);
 }
 
-TryValue Stack_pushBytesTry(Stack *self, const_any elem, bytes elemBytes)
+TryValue Stack_pushBytesTry(Stack selfHandle, const_any elem, bytes elemBytes)
 {
-    if(!self || !elem)
+    StackData *self = selfHandle.pointer;
+    if(!self || self == FREED || !elem)
         return TryValue_error(TRY_NULL_ARG);
 
-    if(elemBytes != Stack_stride(self)) {
+    if(elemBytes != st_stride(self)) {
         THROW("Stack_pushTry: width %zu does not match '%s' stride %zu",
-              elemBytes, Stack_typeName(self), Stack_stride(self));
+              elemBytes, ElementLayout_typeName(st_layout(self)), st_stride(self));
 
         return TryValue_error(TRY_FORMAT);
     }
@@ -507,35 +525,36 @@ TryValue Stack_pushBytesTry(Stack *self, const_any elem, bytes elemBytes)
     return TryValue_ok(valuePreview);
 }
 
-bool Stack_pushBytes(Stack *self, const_any elem, bytes elemBytes)
+bool Stack_pushBytes(Stack selfHandle, const_any elem, bytes elemBytes)
 {
-    TryValue res = Stack_pushBytesTry(self, elem, elemBytes);
+    TryValue res = Stack_pushBytesTry(selfHandle, elem, elemBytes);
 
     return TryValue_isOk(&res);
 }
 
 ;;HOTCODE
-any Stack_peek(const Stack *self)
+any Stack_peek(Stack selfHandle)
 {
-    if(!self)
+    StackData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return nullptr;
 
-    const Collection *c = (const Collection*) self;
+    const CollectionData *c = (const CollectionData*) self;
     u32 active = StColl_activeCount(c);
 
     if(active == 0)
         return nullptr;
 
-    if(Stack_kind(self) == STACK_KIND_ARRAY) {
+    if(st_kind(self) == STACK_KIND_ARRAY) {
         u8 *buf = StColl_data(c);
 
         if(!buf)
             return nullptr;
 
-        return buf + (((bytes) active - 1u) * Stack_stride(self));
+        return buf + (((bytes) active - 1u) * st_stride(self));
     }
 
-    if(Stack_kind(self) == STACK_KIND_LINKED) {
+    if(st_kind(self) == STACK_KIND_LINKED) {
         StackNode *top = St_topNode(self);
 
         if(!top)
@@ -547,20 +566,21 @@ any Stack_peek(const Stack *self)
     return nullptr;
 }
 
-bool Stack_peekCopyOut(const Stack *self, any dest, bytes elemBytes, string typeName)
+bool Stack_peekCopyOut(Stack selfHandle, any dest, bytes elemBytes, string typeName)
 {
-    if(!self || !dest)
+    StackData *self = selfHandle.pointer;
+    if(!self || self == FREED || !dest)
         return false;
 
-    if(elemBytes != Stack_stride(self)) {
+    if(elemBytes != st_stride(self)) {
         THROW("Stack_peekAs: width %zu for '%s' does not match '%s' stride %zu",
               elemBytes, typeName ? typeName : "unknown",
-              Stack_typeName(self), Stack_stride(self));
+              ElementLayout_typeName(st_layout(self)), st_stride(self));
 
         return false;
     }
 
-    any top = Stack_peek(self);
+    any top = Stack_peek(selfHandle);
 
     if(!top)
         return false;
@@ -570,28 +590,29 @@ bool Stack_peekCopyOut(const Stack *self, any dest, bytes elemBytes, string type
     return true;
 }
 
-bool Stack_popCopyOut(Stack *self, any dest, bytes elemBytes, string typeName)
+bool Stack_popCopyOut(Stack selfHandle, any dest, bytes elemBytes, string typeName)
 {
-    if(!self)
+    StackData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return false;
 
-    if(dest && elemBytes != Stack_stride(self)) {
+    if(dest && elemBytes != st_stride(self)) {
         THROW("Stack_popAs: width %zu for '%s' does not match '%s' stride %zu",
               elemBytes, typeName ? typeName : "unknown",
-              Stack_typeName(self), Stack_stride(self));
+              ElementLayout_typeName(st_layout(self)), st_stride(self));
 
         return false;
     }
 
-    Collection *c = (Collection*) self;
+    CollectionData *c = (CollectionData*) self;
     u32 active = StColl_activeCount(c);
 
     if(active == 0)
         return false;
 
-    bytes stride = Stack_stride(self);
+    bytes stride = st_stride(self);
 
-    if(Stack_kind(self) == STACK_KIND_ARRAY) {
+    if(st_kind(self) == STACK_KIND_ARRAY) {
         u8 *buf = StColl_data(c);
 
         if(!buf)
@@ -605,7 +626,7 @@ bool Stack_popCopyOut(Stack *self, any dest, bytes elemBytes, string typeName)
         return true;
     }
 
-    if(Stack_kind(self) == STACK_KIND_LINKED) {
+    if(st_kind(self) == STACK_KIND_LINKED) {
         StackNode *top = St_topNode(self);
 
         if(!top)
@@ -616,7 +637,7 @@ bool Stack_popCopyOut(Stack *self, any dest, bytes elemBytes, string typeName)
 
         St_setTopNode(self, StNode_below(top));
         StColl_setActiveCount(c, active - 1u);
-        MemoryArena_free(Stack_arena(self), top);
+        MemoryArena_free(st_arena(self), top);
 
         return true;
     }
@@ -624,33 +645,34 @@ bool Stack_popCopyOut(Stack *self, any dest, bytes elemBytes, string typeName)
     return false;
 }
 
-bool Stack_pop(Stack *self)
+bool Stack_pop(Stack selfHandle)
 {
-    return Stack_popCopyOut(self, nullptr, 0, nullptr);
+    return Stack_popCopyOut(selfHandle, nullptr, 0, nullptr);
 }
 
 ;;HOTCODE
-any Stack_get(const Stack *self, bytes index)
+any Stack_get(Stack selfHandle, bytes index)
 {
-    if(!self)
+    StackData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return nullptr;
 
-    const Collection *c = (const Collection*) self;
+    const CollectionData *c = (const CollectionData*) self;
     u32 active = StColl_activeCount(c);
 
     if(index >= (bytes) active)
         return nullptr;
 
-    if(Stack_kind(self) == STACK_KIND_ARRAY) {
+    if(st_kind(self) == STACK_KIND_ARRAY) {
         u8 *buf = StColl_data(c);
 
         if(!buf)
             return nullptr;
 
-        return buf + (index * Stack_stride(self));
+        return buf + (index * st_stride(self));
     }
 
-    if(Stack_kind(self) == STACK_KIND_LINKED) {
+    if(st_kind(self) == STACK_KIND_LINKED) {
         bytes steps = (bytes) active - 1u - index;
         StackNode *cur = St_topNode(self);
 
@@ -668,20 +690,21 @@ any Stack_get(const Stack *self, bytes index)
     return nullptr;
 }
 
-bool Stack_copyOut(const Stack *self, bytes index, any dest, bytes elemBytes, string typeName)
+bool Stack_copyOut(Stack selfHandle, bytes index, any dest, bytes elemBytes, string typeName)
 {
-    if(!self || !dest)
+    StackData *self = selfHandle.pointer;
+    if(!self || self == FREED || !dest)
         return false;
 
-    if(elemBytes != Stack_stride(self)) {
+    if(elemBytes != st_stride(self)) {
         THROW("Stack_getAs: width %zu for '%s' does not match '%s' stride %zu",
               elemBytes, typeName ? typeName : "unknown",
-              Stack_typeName(self), Stack_stride(self));
+              ElementLayout_typeName(st_layout(self)), st_stride(self));
 
         return false;
     }
 
-    any slot = Stack_get(self, index);
+    any slot = Stack_get(selfHandle, index);
 
     if(!slot)
         return false;
@@ -691,15 +714,16 @@ bool Stack_copyOut(const Stack *self, bytes index, any dest, bytes elemBytes, st
     return true;
 }
 
-fn Stack_clear(Stack *self)
+fn Stack_clear(Stack selfHandle)
 {
-    if(!self)
+    StackData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return;
 
-    Collection *c = (Collection*) self;
+    CollectionData *c = (CollectionData*) self;
 
-    if(Stack_kind(self) == STACK_KIND_LINKED) {
-        MemoryArena *arena = Stack_arena(self);
+    if(st_kind(self) == STACK_KIND_LINKED) {
+        MemoryArena *arena = st_arena(self);
         StackNode *cur = St_topNode(self);
 
         while(cur) {
@@ -714,18 +738,19 @@ fn Stack_clear(Stack *self)
     StColl_setActiveCount(c, 0);
 }
 
-bool Stack_reserve(Stack *self, bytes minCapacity)
+bool Stack_reserve(Stack selfHandle, bytes minCapacity)
 {
-    if(!self)
+    StackData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return false;
 
-    if(Stack_kind(self) == STACK_KIND_LINKED)
+    if(st_kind(self) == STACK_KIND_LINKED)
         return true;
 
-    if(Stack_kind(self) != STACK_KIND_ARRAY)
+    if(st_kind(self) != STACK_KIND_ARRAY)
         return false;
 
-    Collection *c = (Collection*) self;
+    CollectionData *c = (CollectionData*) self;
 
     if(minCapacity <= (bytes) StColl_capacity(c))
         return true;
@@ -734,17 +759,18 @@ bool Stack_reserve(Stack *self, bytes minCapacity)
 }
 
 ;;DECONSTRUCT
-fn Stack_free(Stack *self)
+fn Stack_releaseBacking(Stack selfHandle)
 {
-    if(!self)
+    StackData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return;
 
-    MemoryArena *arena = Stack_arena(self);
-    Collection *c = (Collection*) self;
+    MemoryArena *arena = st_arena(self);
+    CollectionData *c = (CollectionData*) self;
 
-    if(Stack_kind(self) == STACK_KIND_LINKED) {
-        Stack_clear(self);
-    } else if(Stack_kind(self) == STACK_KIND_ARRAY) {
+    if(st_kind(self) == STACK_KIND_LINKED) {
+        Stack_clear(selfHandle);
+    } else if(st_kind(self) == STACK_KIND_ARRAY) {
         u8 *buf = StColl_data(c);
 
         if(buf) {
@@ -752,63 +778,75 @@ fn Stack_free(Stack *self)
             StColl_setData(c, nullptr);
         }
     }
-
-    MemoryArena_free(arena, self);
 }
 
-bytes Stack_count(const Stack *self)
+bytes Stack_count(Stack selfHandle)
 {
-    if(!self)
+    StackData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return 0;
 
-    return (bytes) StColl_activeCount((const Collection*) self);
+    return (bytes) StColl_activeCount((const CollectionData*) self);
 }
 
-bytes Stack_size(const Stack *self)
+bytes Stack_size(Stack selfHandle)
 {
-    return Stack_count(self);
+    return Stack_count(selfHandle);
 }
 
-bytes Stack_length(const Stack *self)
+bytes Stack_length(Stack selfHandle)
 {
-    return Stack_count(self);
+    return Stack_count(selfHandle);
 }
 
-bytes Stack_capacity(const Stack *self)
+bytes Stack_capacity(Stack selfHandle)
 {
-    if(!self)
+    StackData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return 0;
 
-    if(Stack_kind(self) == STACK_KIND_LINKED)
-        return Stack_count(self);
+    if(st_kind(self) == STACK_KIND_LINKED)
+        return Stack_count(selfHandle);
 
-    return (bytes) StColl_capacity((const Collection*) self);
+    return (bytes) StColl_capacity((const CollectionData*) self);
 }
 
-bool Stack_isEmpty(const Stack *self)
+bool Stack_isEmpty(Stack selfHandle)
 {
-    return Stack_count(self) == 0;
+    return Stack_count(selfHandle) == 0;
 }
 
-bytes Stack_stride(const Stack *self)
+bytes Stack_stride(Stack selfHandle)
 {
-    if(!self)
+    StackData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return 0;
 
-    return ElementLayout_stride(Stack_layout(self));
+    return st_stride(self);
 }
 
-string Stack_typeName(const Stack *self)
+string Stack_typeName(Stack selfHandle)
 {
-    if(!self)
+    StackData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return "nullptr";
 
-    return ElementLayout_typeName(Stack_layout(self));
+    return ElementLayout_typeName(st_layout(self));
 }
 
-string Stack_kindName(const Stack *self)
+;;GETTER
+StackKind Stack_kind(Stack selfHandle)
 {
-    StackKind k = Stack_kind(self);
+    StackData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return STACK_KIND_UNKNOWN;
+
+    return (*self).kind;
+}
+
+string Stack_kindName(Stack selfHandle)
+{
+    StackKind k = Stack_kind(selfHandle);
 
     if(k == STACK_KIND_ARRAY)
         return "ArrayStack";
@@ -819,16 +857,37 @@ string Stack_kindName(const Stack *self)
     return "UnknownStack";
 }
 
-;;TEST
-u64 Stack_exhaustionCount(const Stack *self)
+;;GETTER
+MemoryArena *Stack_arena(Stack selfHandle)
 {
-    if(!self)
-        return 0;
+    StackData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return nullptr;
 
-    return Collection_exhaustionCount((const Collection*) self);
+    return (*self).arena;
 }
 
-fn Stack_toString(const Stack *self, utf8 *dest, bytes cap, bool *outTruncated)
+;;GETTER
+ElementLayout Stack_layout(Stack selfHandle)
+{
+    StackData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return ElementLayout_make(0, 0, nullptr);
+
+    return (*self).layout;
+}
+
+;;TEST
+u64 Stack_exhaustionCount(Stack selfHandle)
+{
+    StackData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return 0;
+
+    return collection_exhaustionCount((const CollectionData*) self);
+}
+
+fn Stack_toString(Stack selfHandle, utf8 *dest, bytes cap, bool *outTruncated)
 {
     if(!dest || cap == 0) {
         if(outTruncated)
@@ -837,7 +896,8 @@ fn Stack_toString(const Stack *self, utf8 *dest, bytes cap, bool *outTruncated)
         return;
     }
 
-    if(!self) {
+    StackData *self = selfHandle.pointer;
+    if(!self || self == FREED) {
         i32 needed = snprintf(dest, cap, "Stack(nullptr)");
         formatWrite(dest, cap, outTruncated, needed);
 
@@ -845,14 +905,14 @@ fn Stack_toString(const Stack *self, utf8 *dest, bytes cap, bool *outTruncated)
     }
 
     i32 needed = snprintf(dest, cap, "%s<%s>(count=%zu, capacity=%zu)",
-                          Stack_kindName(self),
-                          Stack_typeName(self),
-                          Stack_count(self),
-                          Stack_capacity(self));
+                          Stack_kindName(selfHandle),
+                          Stack_typeName(selfHandle),
+                          Stack_count(selfHandle),
+                          Stack_capacity(selfHandle));
     formatWrite(dest, cap, outTruncated, needed);
 }
 
-fn Stack_toStringStruct(const Stack *self, utf8 *dest, bytes cap, bool *outTruncated)
+fn Stack_toStringStruct(Stack selfHandle, utf8 *dest, bytes cap, bool *outTruncated)
 {
     if(!dest || cap == 0) {
         if(outTruncated)
@@ -861,7 +921,8 @@ fn Stack_toStringStruct(const Stack *self, utf8 *dest, bytes cap, bool *outTrunc
         return;
     }
 
-    if(!self) {
+    StackData *self = selfHandle.pointer;
+    if(!self || self == FREED) {
         i32 needed = snprintf(dest, cap, "Stack{nullptr}");
         formatWrite(dest, cap, outTruncated, needed);
 
@@ -870,11 +931,11 @@ fn Stack_toStringStruct(const Stack *self, utf8 *dest, bytes cap, bool *outTrunc
 
     i32 needed = snprintf(dest, cap,
                           "Stack{kind=%s, type=%s, stride=%zu, count=%zu, capacity=%zu, exhausted=%llu}",
-                          Stack_kindName(self),
-                          Stack_typeName(self),
-                          Stack_stride(self),
-                          Stack_count(self),
-                          Stack_capacity(self),
-                          (u64) Stack_exhaustionCount(self));
+                          Stack_kindName(selfHandle),
+                          Stack_typeName(selfHandle),
+                          Stack_stride(selfHandle),
+                          Stack_count(selfHandle),
+                          Stack_capacity(selfHandle),
+                          (u64) Stack_exhaustionCount(selfHandle));
     formatWrite(dest, cap, outTruncated, needed);
 }

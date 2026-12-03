@@ -49,40 +49,40 @@ _Static_assert(sizeof(LinkedHashMapNode) == 32u, "LinkedHashMapNode header must 
  * u32 tombstones             - tombstone count in pointer index
  */
 ;;CLASSNAME("LinkedHashMap")
-typedef struct LinkedHashMap {
-    Map base;
+CLASS(LinkedHashMap) {
+    MapData base;
     LinkedHashMapNode **table;
     LinkedHashMapNode *head;
     LinkedHashMapNode *tail;
     bytes valOffset;
     bytes nodeBytes;
     u32 tombstones;
-} LinkedHashMap;
+};
 
-Map *LinkedHashMap_newLayout(ElementLayout keyLayout, ElementLayout valLayout,
-                             bytes initialCapacity, MemoryArena *arena);
+Map LinkedHashMap_newLayout(ElementLayout keyLayout, ElementLayout valLayout,
+                            bytes initialCapacity, MemoryArena *arena);
 
 #define LinkedHashMap_ctor_2(K, V)             LinkedHashMap_newLayout(ElementLayout_of(K), ElementLayout_of(V), LINKED_HASH_MAP_DEFAULT_CAPACITY, Re_arena())
 #define LinkedHashMap_ctor_3(K, V, cap)        LinkedHashMap_newLayout(ElementLayout_of(K), ElementLayout_of(V), (cap), Re_arena())
 #define LinkedHashMap_ctor_4(K, V, cap, arena) LinkedHashMap_newLayout(ElementLayout_of(K), ElementLayout_of(V), (cap), (arena))
 #define LinkedHashMap(...)                     CONSTRUCTOR_DISPATCH(LinkedHashMap_ctor, __VA_ARGS__)
 
-bool LinkedHashMap_isLinkedHashMap(const Map *self);
-any LinkedHashMap_firstKey(const Map *self);
-any LinkedHashMap_lastKey(const Map *self);
-any LinkedHashMap_firstValue(const Map *self);
-any LinkedHashMap_lastValue(const Map *self);
+bool LinkedHashMap_isLinkedHashMap(Map self);
+any LinkedHashMap_firstKey(Map self);
+any LinkedHashMap_lastKey(Map self);
+any LinkedHashMap_firstValue(Map self);
+any LinkedHashMap_lastValue(Map self);
 
-bool LinkedHashMap_putBytes(Map *self, const_any key, bytes keyBytes, const_any val, bytes valBytes);
-any LinkedHashMap_emplaceBytes(Map *self, const_any key, bytes keyBytes, bool *outInserted);
-any LinkedHashMap_getBytes(const Map *self, const_any key, bytes keyBytes);
-bool LinkedHashMap_containsKeyBytes(const Map *self, const_any key, bytes keyBytes);
-bool LinkedHashMap_removeBytes(Map *self, const_any key, bytes keyBytes);
-fn LinkedHashMap_clear(Map *self);
-bool LinkedHashMap_reserve(Map *self, bytes minCapacity);
-List *LinkedHashMap_keys(const Map *self);
-List *LinkedHashMap_values(const Map *self);
-fn LinkedHashMap_forEach(Map *self, MapVisitFn visit, any userdata);
-fn LinkedHashMap_free(Map *self);
+bool LinkedHashMap_putBytes(Map self, const_any key, bytes keyBytes, const_any val, bytes valBytes);
+any LinkedHashMap_emplaceBytes(Map self, const_any key, bytes keyBytes, bool *outInserted);
+any LinkedHashMap_getBytes(Map self, const_any key, bytes keyBytes);
+bool LinkedHashMap_containsKeyBytes(Map self, const_any key, bytes keyBytes);
+bool LinkedHashMap_removeBytes(Map self, const_any key, bytes keyBytes);
+fn LinkedHashMap_clear(Map self);
+bool LinkedHashMap_reserve(Map self, bytes minCapacity);
+List LinkedHashMap_keys(Map self);
+List LinkedHashMap_values(Map self);
+fn LinkedHashMap_forEach(Map self, MapVisitFn visit, any userdata);
+#define LinkedHashMap_free(obj) Map_free(obj)
 
 #endif

@@ -9,13 +9,13 @@
 /**
  * struct/list.h, the polymorphic List interface and ElementLayout metadata.
  *
- * Concrete list backings (ArrayList, LinkedList, ChunkedList) embed List as their
- * first member and register a ListOps vtable. Callers construct a concrete
- * backing by passing any C type directly:
+ * Concrete list backings (ArrayList, LinkedList, ChunkedList) embed ListData as
+ * their first member (base) and register a ListOps vtable. Callers construct a
+ * concrete backing by passing any C type directly:
  *
- * List *x = ArrayList(Class);
- * List *y = LinkedList(Class);
- * List *z = ChunkedList(Class);
+ * List x = ArrayList(Class);
+ * List y = LinkedList(Class);
+ * List z = ChunkedList(Class);
  * Class *slot = List_emplace(x);
  * List_add(x, myClass);
  * Class *item = List_get(x, 0);
@@ -44,19 +44,19 @@ typedef enum ListKind {
     LIST_KIND_CHUNKED = 3,
 } ListKind;
 
-typedef struct List List;
+typedef struct ListData ListData;
 
-typedef any (*ListGetFn)(const List *self, bytes index);
-typedef bool (*ListSetBytesFn)(List *self, bytes index, const_any src, bytes elemBytes);
-typedef any (*ListEmplaceFn)(List *self);
-typedef bool (*ListAddBytesFn)(List *self, const_any src, bytes elemBytes);
-typedef bool (*ListInsertBytesFn)(List *self, bytes index, const_any src, bytes elemBytes);
-typedef bool (*ListRemoveAtFn)(List *self, bytes index);
-typedef fn (*ListClearFn)(List *self);
-typedef bool (*ListReserveFn)(List *self, bytes minCapacity);
-typedef bytes (*ListCountFn)(const List *self);
-typedef bytes (*ListCapacityFn)(const List *self);
-typedef fn (*ListDestroyFn)(List *self);
+typedef any (*ListGetFn)(const ListData *self, bytes index);
+typedef bool (*ListSetBytesFn)(ListData *self, bytes index, const_any src, bytes elemBytes);
+typedef any (*ListEmplaceFn)(ListData *self);
+typedef bool (*ListAddBytesFn)(ListData *self, const_any src, bytes elemBytes);
+typedef bool (*ListInsertBytesFn)(ListData *self, bytes index, const_any src, bytes elemBytes);
+typedef bool (*ListRemoveAtFn)(ListData *self, bytes index);
+typedef fn (*ListClearFn)(ListData *self);
+typedef bool (*ListReserveFn)(ListData *self, bytes minCapacity);
+typedef bytes (*ListCountFn)(const ListData *self);
+typedef bytes (*ListCapacityFn)(const ListData *self);
+typedef fn (*ListDestroyFn)(ListData *self);
 typedef fn (*ListVisitFn)(any element, bytes index, any userdata);
 
 /**
@@ -74,7 +74,7 @@ typedef fn (*ListVisitFn)(any element, bytes index, any userdata);
  * ListReserveFn reserve         - ensures storage for at least minCapacity elements
  * ListCountFn count             - returns active element count
  * ListCapacityFn capacity       - returns current element capacity
- * ListDestroyFn destroy         - releases backing storage and the List handle
+ * ListDestroyFn destroy         - releases backing storage (handle freed by Object_free)
  */
 ;;CLASSNAME("ListOps")
 typedef struct ListOps {
@@ -96,29 +96,37 @@ typedef struct ListOps {
 /**
  * Polymorphic List interface header embedded at offset zero of every backing.
  *
- * Collection collection - embedded Collection header (offset zero compatibility)
+ * CollectionData base   - embedded CollectionData header (offset zero compatibility)
  * const ListOps *ops    - borrowed vtable describing the concrete backing
  * MemoryArena *arena    - borrowed MemoryArena owning allocations for this list
  * ElementLayout layout  - element stride, alignment, type hash, and type name
  */
 ;;CLASSNAME("List")
-typedef struct List {
-    Collection collection;
+CLASS(List) {
+    CollectionData base;
     const ListOps *ops;
     MemoryArena *arena;
     ElementLayout layout;
-} List;
+};
+
+static inline List List_zero()
+{
+    List l;
+    l.id = 0;
+    l.pointer = nullptr;
+    return l;
+}
 
 /**
- * Initializes the shared List base header inside a concrete implementation.
+ * Initializes the shared ListData base header inside a concrete implementation.
  * @param self      base header to initialize
- * @param typeId    block header type ID stored in Collection.typeId
+ * @param typeId    block header type ID stored in CollectionData.typeId
  * @param ops       concrete vtable (must be non-null)
  * @param layout    validated element layout
  * @param arena     owning arena (nullptr falls back to Re_arena())
  * @return true on success, false if inputs are invalid
  */
-bool List_initBase(List *self, u64 typeId, const ListOps *ops, ElementLayout layout, MemoryArena *arena);
+bool List_initBase(ListData *self, u64 typeId, const ListOps *ops, ElementLayout layout, MemoryArena *arena);
 
 /**
  * Returns a direct pointer to the element at index, or nullptr if out of bounds.
@@ -126,7 +134,7 @@ bool List_initBase(List *self, u64 typeId, const ListOps *ops, ElementLayout lay
  * @param index zero-based element index
  * @return pointer to element slot (implicitly convertible to T*), or nullptr
  */
-any List_get(const List *self, bytes index);
+any List_get(List self, bytes index);
 
 /**
  * Copies the element at index into dest after verifying elemBytes matches stride.
@@ -137,28 +145,28 @@ any List_get(const List *self, bytes index);
  * @param typeName  caller type name for mismatch diagnostics
  * @return true if copied, false on null/bounds/size mismatch
  */
-bool List_copyOut(const List *self, bytes index, any dest, bytes elemBytes, string typeName);
+bool List_copyOut(List self, bytes index, any dest, bytes elemBytes, string typeName);
 
 /**
  * Returns a direct pointer to the first element, or nullptr if empty.
  * @param self target list
  * @return pointer to index 0, or nullptr
  */
-any List_first(const List *self);
+any List_first(List self);
 
 /**
  * Returns a direct pointer to the last element, or nullptr if empty.
  * @param self target list
  * @return pointer to last element, or nullptr
  */
-any List_last(const List *self);
+any List_last(List self);
 
 /**
  * Appends one zero-initialized element slot and returns its address.
  * @param self target list
  * @return pointer to the new slot, or nullptr on exhaustion
  */
-any List_emplace(List *self);
+any List_emplace(List self);
 
 /**
  * Appends a copy of src after validating elemBytes == List_stride(self).
@@ -167,7 +175,7 @@ any List_emplace(List *self);
  * @param elemBytes byte width of source value
  * @return true on success, false on null, mismatch, or exhaustion
  */
-bool List_addBytes(List *self, const_any src, bytes elemBytes);
+bool List_addBytes(List self, const_any src, bytes elemBytes);
 
 /**
  * Appends List_stride(self) bytes copied from src.
@@ -175,7 +183,7 @@ bool List_addBytes(List *self, const_any src, bytes elemBytes);
  * @param src  pointer to source element
  * @return true on success, false on null or exhaustion
  */
-bool List_addPtr(List *self, const_any src);
+bool List_addPtr(List self, const_any src);
 
 /**
  * Overwrites element at index with src after validating elemBytes == stride.
@@ -185,7 +193,7 @@ bool List_addPtr(List *self, const_any src);
  * @param elemBytes byte width of source value
  * @return true on success, false on null, bounds, or size mismatch
  */
-bool List_setBytes(List *self, bytes index, const_any src, bytes elemBytes);
+bool List_setBytes(List self, bytes index, const_any src, bytes elemBytes);
 
 /**
  * Overwrites element at index with List_stride(self) bytes from src.
@@ -194,7 +202,7 @@ bool List_setBytes(List *self, bytes index, const_any src, bytes elemBytes);
  * @param src   pointer to source element
  * @return true on success, false on null or out-of-bounds
  */
-bool List_setPtr(List *self, bytes index, const_any src);
+bool List_setPtr(List self, bytes index, const_any src);
 
 /**
  * Inserts a copy of src at index [0..count] after validating elemBytes == stride.
@@ -204,7 +212,7 @@ bool List_setPtr(List *self, bytes index, const_any src);
  * @param elemBytes byte width of source value
  * @return true on success, false on null, bounds, mismatch, or exhaustion
  */
-bool List_insertBytes(List *self, bytes index, const_any src, bytes elemBytes);
+bool List_insertBytes(List self, bytes index, const_any src, bytes elemBytes);
 
 /**
  * Inserts List_stride(self) bytes from src at index [0..count].
@@ -213,7 +221,7 @@ bool List_insertBytes(List *self, bytes index, const_any src, bytes elemBytes);
  * @param src   pointer to source element
  * @return true on success, false on null, bounds, or exhaustion
  */
-bool List_insertPtr(List *self, bytes index, const_any src);
+bool List_insertPtr(List self, bytes index, const_any src);
 
 /**
  * Removes the element at index.
@@ -221,13 +229,13 @@ bool List_insertPtr(List *self, bytes index, const_any src);
  * @param index zero-based element index
  * @return true if removed, false on null, bounds, or unsupported backing
  */
-bool List_remove(List *self, bytes index);
+bool List_remove(List self, bytes index);
 
 /**
  * Removes all elements from the list while keeping it usable.
  * @param self target list
  */
-fn List_clear(List *self);
+fn List_clear(List self);
 
 /**
  * Pre-allocates backing capacity for at least minCapacity elements.
@@ -235,13 +243,23 @@ fn List_clear(List *self);
  * @param minCapacity minimum element capacity required
  * @return true on success, false on exhaustion or invalid receiver
  */
-bool List_reserve(List *self, bytes minCapacity);
+bool List_reserve(List self, bytes minCapacity);
 
 /**
- * Releases the list and all backing storage back to its owning arena.
- * @param self target list (nullptr is a no-op)
+ * Releases backing storage owned by self without freeing the handle block.
+ * @param self target list
  */
-fn List_free(List *self);
+fn List_releaseBacking(List self);
+
+/**
+ * Releases backing storage and frees/poisons the List handle in place.
+ * @param obj lvalue List handle
+ * @return true on success or null no-op
+ */
+#define List_free(obj) ({ \
+    List_releaseBacking(obj); \
+    Object_free(obj); \
+})
 
 /**
  * Element-wise byte comparison across any two List implementations.
@@ -249,7 +267,7 @@ fn List_free(List *self);
  * @param b second list
  * @return true if both lists have equal count, stride, and element bytes
  */
-bool List_compare(const List *a, const List *b);
+bool List_compare(List a, List b);
 
 /**
  * Finds the first index whose element bytes match needle, or -1 if absent.
@@ -258,7 +276,7 @@ bool List_compare(const List *a, const List *b);
  * @param elemBytes byte width of needle
  * @return zero-based index, or -1 if not found / mismatched
  */
-i64 List_indexOfBytes(const List *self, const_any needle, bytes elemBytes);
+i64 List_indexOfBytes(List self, const_any needle, bytes elemBytes);
 
 /**
  * Returns true if any element's bytes match needle.
@@ -267,7 +285,7 @@ i64 List_indexOfBytes(const List *self, const_any needle, bytes elemBytes);
  * @param elemBytes byte width of needle
  * @return true if found
  */
-bool List_containsBytes(const List *self, const_any needle, bytes elemBytes);
+bool List_containsBytes(List self, const_any needle, bytes elemBytes);
 
 /**
  * Invokes visit(element, index, userdata) for every active element in order.
@@ -275,7 +293,7 @@ bool List_containsBytes(const List *self, const_any needle, bytes elemBytes);
  * @param visit    callback function
  * @param userdata opaque caller context forwarded to visit
  */
-fn List_forEach(List *self, ListVisitFn visit, any userdata);
+fn List_forEach(List self, ListVisitFn visit, any userdata);
 
 /**
  * Returns true if list's ElementLayout matches layout.
@@ -283,28 +301,28 @@ fn List_forEach(List *self, ListVisitFn visit, any userdata);
  * @param layout expected layout
  * @return true when stride, alignment, and type hash match
  */
-bool List_matchesLayout(const List *self, ElementLayout layout);
+bool List_matchesLayout(List self, ElementLayout layout);
 
-bytes List_count(const List *self);
-bytes List_size(const List *self);
-bytes List_length(const List *self);
-bytes List_capacity(const List *self);
-bool List_isEmpty(const List *self);
-bytes List_stride(const List *self);
-bytes List_alignment(const List *self);
-string List_typeName(const List *self);
-u64 List_typeHash(const List *self);
-ListKind List_kind(const List *self);
-string List_kindName(const List *self);
-MemoryArena *List_arena(const List *self);
-const ListOps *List_ops(const List *self);
-ElementLayout List_layout(const List *self);
+bytes List_count(List self);
+bytes List_size(List self);
+bytes List_length(List self);
+bytes List_capacity(List self);
+bool List_isEmpty(List self);
+bytes List_stride(List self);
+bytes List_alignment(List self);
+string List_typeName(List self);
+u64 List_typeHash(List self);
+ListKind List_kind(List self);
+string List_kindName(List self);
+MemoryArena *List_arena(List self);
+const ListOps *List_ops(List self);
+ElementLayout List_layout(List self);
 
 ;;TEST
-u64 List_exhaustionCount(const List *self);
+u64 List_exhaustionCount(List self);
 
-fn List_toString(const List *self, utf8 *dest, bytes cap, bool *outTruncated);
-fn List_toStringStruct(const List *self, utf8 *dest, bytes cap, bool *outTruncated);
+fn List_toString(List self, utf8 *dest, bytes cap, bool *outTruncated);
+fn List_toStringStruct(List self, utf8 *dest, bytes cap, bool *outTruncated);
 
 fn ListOps_setKind(ListOps *ops, ListKind kind);
 fn ListOps_setKindName(ListOps *ops, string kindName);

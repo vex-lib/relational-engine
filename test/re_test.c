@@ -306,8 +306,8 @@ static fn file_write_read() {
     path_of(p, sizeof(p), "data.bin");
     CHECK(!File_exists(p));
 
-    File *f = File_open(p, FILE_MODE_WRITE | FILE_MODE_CREATE | FILE_MODE_TRUNCATE);
-    CHECK(f != nullptr);
+    File f = File_open(p, FILE_MODE_WRITE | FILE_MODE_CREATE | FILE_MODE_TRUNCATE);
+    CHECK(f.pointer != nullptr);
     CHECK(File_mode(f) == (FILE_MODE_WRITE | FILE_MODE_CREATE | FILE_MODE_TRUNCATE));
     CHECK(File_name(f) != nullptr && string_equals(File_name(f), p));
     CHECK(File_handle(f) != nullptr);
@@ -321,7 +321,7 @@ static fn file_write_read() {
     CHECK(File_exists(p));
 
     f = File_open(p, FILE_MODE_READ);
-    CHECK(f != nullptr);
+    CHECK(f.pointer != nullptr);
     CHECK(File_size(f) == 5);
     utf8 buf[16] = { 0 };
     CHECK(File_read(f, buf, sizeof(buf)) == 5);
@@ -336,13 +336,13 @@ static fn file_write_read() {
     CHECK(File_close(f));
 
     f = File_open(p, FILE_MODE_WRITE | FILE_MODE_CREATE | FILE_MODE_TRUNCATE);
-    CHECK(f != nullptr);
+    CHECK(f.pointer != nullptr);
     CHECK(File_size(f) == 0);
     CHECK(File_write(f, "xy", 2) == 2);
     File_close(f);
 
     f = File_open(p, FILE_MODE_READ);
-    CHECK(f != nullptr);
+    CHECK(f.pointer != nullptr);
     CHECK(File_size(f) == 2);
     File_close(f);
 
@@ -355,20 +355,20 @@ static fn file_write_read() {
 static fn file_append() {
     utf8 p[300];
     path_of(p, sizeof(p), "append.bin");
-    File *f = File_open(p, FILE_MODE_WRITE | FILE_MODE_CREATE | FILE_MODE_TRUNCATE);
-    CHECK(f != nullptr);
+    File f = File_open(p, FILE_MODE_WRITE | FILE_MODE_CREATE | FILE_MODE_TRUNCATE);
+    CHECK(f.pointer != nullptr);
     CHECK(File_write(f, "abc", 3) == 3);
     File_close(f);
 
     f = File_open(p, FILE_MODE_WRITE | FILE_MODE_APPEND | FILE_MODE_CREATE);
-    CHECK(f != nullptr);
+    CHECK(f.pointer != nullptr);
     CHECK(File_pos(f) == 3);
     CHECK(File_write(f, "de", 2) == 2);
     CHECK(File_size(f) == 5);
     File_close(f);
 
     f = File_open(p, FILE_MODE_READ);
-    CHECK(f != nullptr);
+    CHECK(f.pointer != nullptr);
     utf8 buf[8] = { 0 };
     CHECK(File_read(f, buf, sizeof(buf)) == 5);
     CHECK(memcmp(buf, "abcde", 5) == 0);
@@ -378,28 +378,29 @@ static fn file_append() {
 
 /** Exercises invalid paths, missing files, bad lengths, null handles, and safe failures. */
 static fn file_errors() {
-    CHECK(File_open(nullptr, FILE_MODE_READ) == nullptr);
+    CHECK(File_open(nullptr, FILE_MODE_READ).pointer == nullptr);
 
     utf8 p[300];
     path_of(p, sizeof(p), "missing.bin");
     File_delete(p);
-    CHECK(File_open(p, FILE_MODE_READ) == nullptr);
+    CHECK(File_open(p, FILE_MODE_READ).pointer == nullptr);
 
     utf8 q[300];
     path_of(q, sizeof(q), "err.bin");
-    File *f = File_open(q, FILE_MODE_WRITE | FILE_MODE_CREATE | FILE_MODE_TRUNCATE);
-    CHECK(f != nullptr);
+    File f = File_open(q, FILE_MODE_WRITE | FILE_MODE_CREATE | FILE_MODE_TRUNCATE);
+    CHECK(f.pointer != nullptr);
     CHECK(File_write(f, "abc", 3) == 3);
     CHECK(File_write(f, nullptr, 3) == -1);
     CHECK(File_write(f, "x", -1) == -1);
     CHECK(File_write(f, "x", 0) == 0);
     CHECK(File_read(f, nullptr, 1) == -1);
     utf8 tmp[4];
-    CHECK(File_read(nullptr, tmp, 1) == -1);
-    CHECK(!File_seek(nullptr, 0));
+    CHECK(File_read(File_zero(), tmp, 1) == -1);
+    CHECK(!File_seek(File_zero(), 0));
     CHECK(!File_seek(f, -1));
-    CHECK(!File_flush(nullptr));
-    CHECK(File_close(nullptr) == false);
+    CHECK(!File_flush(File_zero()));
+    File nullFile = File_zero();
+    CHECK(File_close(nullFile) == false);
     File_close(f);
     File_delete(q);
 }
@@ -1690,8 +1691,8 @@ static fn suite_file_watch() {
     props.includeCount = 2;
 
     WatchRec rec = { 0 };
-    FileEventWatcher *w = FileEventWatcher(g_dir, FILE_EVENT_ALL, &props, onWatchRec, &rec);
-    CHECK(w != nullptr);
+    FileEventWatcher w = FileEventWatcher(g_dir, FILE_EVENT_ALL, &props, onWatchRec, &rec);
+    CHECK(w.pointer != nullptr);
     CHECK(string_equals(FileEventWatcher_getPath(w), g_dir));
     CHECK(FileEventWatcher_getMask(w) == FILE_EVENT_ALL);
     CHECK(!FileEventWatcher_isRunning(w));
@@ -1746,15 +1747,16 @@ static fn suite_file_watch() {
     CHECK(!FileEventWatcher_matchesPath(w, pSub, false));
     CHECK(FileEventWatcher_matchesPath(w, realFile, false));
 
-    CHECK(FileEventWatcher_getPath(nullptr) == nullptr);
-    CHECK(FileEventWatcher_getMask(nullptr) == FILE_EVENT_NONE);
-    CHECK(!FileEventWatcher_isRunning(nullptr));
-    CHECK(FileEventWatcher_pendingCount(nullptr) == 0);
-    CHECK(!FileEventWatcher_matchesPath(nullptr, realFile, false));
-    CHECK(!FileEventWatcher_setProps(nullptr, &props));
+    FileEventWatcher nullW = FileEventWatcher_zero();
+    CHECK(FileEventWatcher_getPath(nullW) == nullptr);
+    CHECK(FileEventWatcher_getMask(nullW) == FILE_EVENT_NONE);
+    CHECK(!FileEventWatcher_isRunning(nullW));
+    CHECK(FileEventWatcher_pendingCount(nullW) == 0);
+    CHECK(!FileEventWatcher_matchesPath(nullW, realFile, false));
+    CHECK(!FileEventWatcher_setProps(nullW, &props));
 
     FileEventWatcher_destroy(w);
-    FileEventWatcher_destroy(nullptr);
+    FileEventWatcher_destroy(nullW);
     File_delete(realFile);
     Memory_freeAll();
 }
@@ -4944,10 +4946,10 @@ static i32 suite_array()
     u32 *nullU32 = nullptr;
     CHECK(arrayLength(nullU32) == 0);
 
-    Array *a = Array_2(ID_INT, 8);
-    CHECK(a != nullptr);
+    Array a = Array_2(ID_INT, 8);
+    CHECK(a.pointer != nullptr);
 
-    if(!a)
+    if(!a.pointer)
         return 1;
 
     CHECK(Array_size(a) == 8);
@@ -4985,28 +4987,29 @@ static i32 suite_array()
     CHECK(TryValue_getCode(&hi) == TRY_BOUNDS);
     TryValue max = Array_getTry(a, SIZE_MAX);
     CHECK(TryValue_getCode(&max) == TRY_BOUNDS);
-    TryValue nul = Array_getTry(nullptr, 0);
+    TryValue nul = Array_getTry(Array_zero(), 0);
     CHECK(TryValue_getCode(&nul) == TRY_NULL_ARG);
 
-    Collection *c = (Collection*) a;
+    Collection c = Collection_of(a);
     CHECK(Collection_readSlot(c, 0) == 111);
     CHECK(Collection_readSlot(c, 7) == 777);
     CHECK(Collection_readSlot(c, 8) == 0);
     CHECK(Collection_readSlot(c, SIZE_MAX) == 0);
     Collection_writeSlot(c, 8, 5);
     CHECK(Collection_readSlot(c, 0) == 111);
-    CHECK(Collection_readSlot(nullptr, 0) == 0);
+    CHECK(Collection_readSlot(Collection_zero(), 0) == 0);
 
-    CHECK(Array_get(nullptr, 0) == nullptr);
-    CHECK(Array_slot(nullptr, 0) == nullptr);
-    CHECK(!Array_set(nullptr, 0, (u32) 1));
-    CHECK(Array_size(nullptr) == 0);
-    CHECK(Array_isEmpty(nullptr));
-    Array_free(nullptr);
+    Array nullArr = Array_zero();
+    CHECK(Array_get(nullArr, 0) == nullptr);
+    CHECK(Array_slot(nullArr, 0) == nullptr);
+    CHECK(!Array_set(nullArr, 0, (u32) 1));
+    CHECK(Array_size(nullArr) == 0);
+    CHECK(Array_isEmpty(nullArr));
+    Array_free(nullArr);
     Array_free(a);
 
-    Array *typed = Array(ListDemoRecord, 4, arena);
-    CHECK(typed != nullptr && Array_stride(typed) == sizeof(ListDemoRecord));
+    Array typed = Array(ListDemoRecord, 4, arena);
+    CHECK(typed.pointer != nullptr && Array_stride(typed) == sizeof(ListDemoRecord));
     CHECK(Array_fill(typed, ListDemoRecord(9u, 2.5f, 42u)));
     ListDemoRecord gotRec = Array_getAs(typed, 3, ListDemoRecord);
     CHECK(ListDemoRecord_id(&gotRec) == 9u && ListDemoRecord_tag(&gotRec) == 42u);
@@ -5018,8 +5021,8 @@ static i32 suite_array()
     CHECK(!trunc && textBuf[0] != '\0');
     Array_free(typed);
 
-    Array2D *grid = Array2D(u32, 6, 4, arena);
-    CHECK(grid != nullptr);
+    Array2D grid = Array2D(u32, 6, 4, arena);
+    CHECK(grid.pointer != nullptr);
     CHECK(Array2D_width(grid) == 6 && Array2D_height(grid) == 4);
     CHECK(Array2D_count(grid) == 24 && Array2D_stride(grid) == sizeof(u32));
     CHECK(Array2D_fill(grid, (u32) 7u));
@@ -5035,11 +5038,11 @@ static i32 suite_array()
     Array2D_toStringStruct(grid, textBuf, sizeof(textBuf), &trunc);
     CHECK(!trunc && textBuf[0] != '\0');
     Array2D_free(grid);
-    CHECK(Array2D(u32, 0, 4, arena) == nullptr);
-    CHECK(Array2D(Over64, 2, 2, arena) == nullptr);
+    CHECK(Array2D(u32, 0, 4, arena).pointer == nullptr);
+    CHECK(Array2D(Over64, 2, 2, arena).pointer == nullptr);
 
-    Array3D *vol = Array3D(f32, 4, 3, 2, arena);
-    CHECK(vol != nullptr);
+    Array3D vol = Array3D(f32, 4, 3, 2, arena);
+    CHECK(vol.pointer != nullptr);
     CHECK(Array3D_width(vol) == 4 && Array3D_height(vol) == 3 && Array3D_depth(vol) == 2);
     CHECK(Array3D_count(vol) == 24 && Array3D_stride(vol) == sizeof(f32));
     CHECK(Array3D_fill(vol, 1.25f));
@@ -5055,7 +5058,7 @@ static i32 suite_array()
     Array3D_toStringStruct(vol, textBuf, sizeof(textBuf), &trunc);
     CHECK(!trunc && textBuf[0] != '\0');
     Array3D_free(vol);
-    CHECK(Array3D(f32, 4, 0, 2, arena) == nullptr);
+    CHECK(Array3D(f32, 4, 0, 2, arena).pointer == nullptr);
 
     CHECK(MemoryArena_activeBytes(arena) == 0);
     MemoryArena_destroy(arena);
@@ -5150,11 +5153,11 @@ static inline fn s_chunked_list_Row16_setD(Row16 *r, u32 v)
 static fn testDefaults() {
     print("[1] defaults: 128-byte budget, 16-byte rows -> 8 rows/chunk");
 
-    ChunkedList *list = ChunkedList_3(ID_INT, 16u, VEX_CHUNKED_BYTES_DEFAULT);
+    ChunkedList list = ChunkedList_3(ID_INT, 16u, VEX_CHUNKED_BYTES_DEFAULT);
 
-    CHECK(list != nullptr);
+    CHECK(list.pointer != nullptr);
 
-    if (!list) 
+    if (!list.pointer) 
         return;
 
     CHECK(ChunkedList_stride(list) == 16u);
@@ -5178,17 +5181,17 @@ static fn testDefaults() {
 
     CHECK(ChunkedList_getChunk(list, 0) == nullptr);
 
-    Collection *c = (Collection*) list;
+    Collection c = Collection_of(list);
 
     CHECK(Collection_size(c) == 0u);
 
     CHECK(Collection_stride(c) == 16u);
 
-    ChunkedList *tiny = ChunkedList_2(ID_INT, 4u);
+    ChunkedList tiny = ChunkedList_2(ID_INT, 4u);
 
-    CHECK(tiny != nullptr);
+    CHECK(tiny.pointer != nullptr);
 
-    if (tiny) {
+    if (tiny.pointer) {
         CHECK(ChunkedList_getChunkBytes(tiny) == 16u);
         CHECK(ChunkedList_getRowsPerChunk(tiny) >= 1u);
 
@@ -5204,9 +5207,9 @@ static fn testDefaults() {
 static fn testStableAddresses() {
     print("[2] stable addresses + chunk boundaries across growth");
 
-    ChunkedList *list = ChunkedList_3(ID_INT, 16u, 128u);
+    ChunkedList list = ChunkedList_3(ID_INT, 16u, 128u);
 
-    if (!list) 
+    if (!list.pointer) 
         return;
 
     u8 *first = ChunkedList_addSlot(list);
@@ -5310,9 +5313,9 @@ static fn testStableAddresses() {
 static fn testReserve() {
     print("[3] reserve pre-allocates chunks without activating rows");
 
-    ChunkedList *list = ChunkedList_3(ID_INT, 16u, 128u);
+    ChunkedList list = ChunkedList_3(ID_INT, 16u, 128u);
 
-    if (!list) 
+    if (!list.pointer) 
         return;
 
     CHECK(ChunkedList_reserve(list, 100u) == true);
@@ -5349,9 +5352,9 @@ static fn testReserve() {
 static fn testPackInto() {
     print("[4] packInto snapshot: dest-last + truncation flag");
 
-    ChunkedList *list = ChunkedList_3(ID_INT, 16u, 128u);
+    ChunkedList list = ChunkedList_3(ID_INT, 16u, 128u);
 
-    if (!list) 
+    if (!list.pointer) 
         return;
 
     for (u32 i = 0u; i < 20u; i++) {
@@ -5411,7 +5414,7 @@ static fn testPackInto() {
 
     CHECK(rows == 0u && truncated == false);
 
-    CHECK(ChunkedList_packInto(nullptr, (u8*) shortDest, sizeof(shortDest), &rows, &truncated) == false);
+    CHECK(ChunkedList_packInto(ChunkedList_zero(), (u8*) shortDest, sizeof(shortDest), &rows, &truncated) == false);
 
     CHECK(ChunkedList_packInto(list, (u8*) flat, sizeof(flat), nullptr, nullptr) == true);
 
@@ -5422,9 +5425,9 @@ static fn testPackInto() {
 static fn testChunkBytesBudget() {
     print("[5] chunk byte budget: settable before growth, rejected after");
 
-    ChunkedList *list = ChunkedList_3(ID_INT, 16u, 128u);
+    ChunkedList list = ChunkedList_3(ID_INT, 16u, 128u);
 
-    if (!list) 
+    if (!list.pointer) 
         return;
 
     CHECK(ChunkedList_getRowsPerChunk(list) == 8u);
@@ -5435,9 +5438,9 @@ static fn testChunkBytesBudget() {
 
     CHECK(ChunkedList_getRowsPerChunk(list) == 32u);
 
-    ChunkedList *own = ChunkedList_3(ID_INT, 128u, 128u);
+    ChunkedList own = ChunkedList_3(ID_INT, 128u, 128u);
 
-    if (own) {
+    if (own.pointer) {
         CHECK(ChunkedList_getRowsPerChunk(own) == 1u);
 
         u8 *a = ChunkedList_addSlot(own);
@@ -5470,35 +5473,36 @@ static fn testChunkBytesBudget() {
 static fn testNullSafety() {
     print("[6] cold-path null safety (no crash on null self)");
 
-    CHECK(ChunkedList_size(nullptr) == 0u);
+    ChunkedList nullChunk = ChunkedList_zero();
+    CHECK(ChunkedList_size(nullChunk) == 0u);
 
-    CHECK(ChunkedList_length(nullptr) == 0u);
+    CHECK(ChunkedList_length(nullChunk) == 0u);
 
-    CHECK(ChunkedList_capacity(nullptr) == 0u);
+    CHECK(ChunkedList_capacity(nullChunk) == 0u);
 
-    CHECK(ChunkedList_isEmpty(nullptr) == true);
+    CHECK(ChunkedList_isEmpty(nullChunk) == true);
 
-    CHECK(ChunkedList_elementClassId(nullptr) == 0u);
+    CHECK(ChunkedList_elementClassId(nullChunk) == 0u);
 
-    CHECK(ChunkedList_stride(nullptr) == 0u);
+    CHECK(ChunkedList_stride(nullChunk) == 0u);
 
-    CHECK(ChunkedList_getChunkCount(nullptr) == 0u);
+    CHECK(ChunkedList_getChunkCount(nullChunk) == 0u);
 
-    CHECK(ChunkedList_getRowsPerChunk(nullptr) == 0u);
+    CHECK(ChunkedList_getRowsPerChunk(nullChunk) == 0u);
 
-    CHECK(ChunkedList_getChunkBytes(nullptr) == 0u);
+    CHECK(ChunkedList_getChunkBytes(nullChunk) == 0u);
 
-    CHECK(ChunkedList_addSlot(nullptr) == nullptr);
+    CHECK(ChunkedList_addSlot(nullChunk) == nullptr);
 
-    CHECK(ChunkedList_reserve(nullptr, 10u) == false);
+    CHECK(ChunkedList_reserve(nullChunk, 10u) == false);
 
-    CHECK(ChunkedList_slot(nullptr, 0u) == nullptr);
+    CHECK(ChunkedList_slot(nullChunk, 0u) == nullptr);
 
-    CHECK(ChunkedList_getChunk(nullptr, 0u) == nullptr);
+    CHECK(ChunkedList_getChunk(nullChunk, 0u) == nullptr);
 
-    ChunkedList_setChunkBytes(nullptr, 256u);
+    ChunkedList_setChunkBytes(nullChunk, 256u);
 
-    ChunkedList_free(nullptr);
+    ChunkedList_free(nullChunk);
 
     CHECK(true);
 }
@@ -5507,11 +5511,11 @@ static fn testNullSafety() {
 static fn testCheckedMath() {
     print("[7] checked size math: extreme budgets fail closed, never wrap");
 
-    ChunkedList *huge = ChunkedList_3(ID_INT, 1u, UINT32_MAX);
+    ChunkedList huge = ChunkedList_3(ID_INT, 1u, UINT32_MAX);
 
-    CHECK(huge != nullptr);
+    CHECK(huge.pointer != nullptr);
 
-    if (huge) {
+    if (huge.pointer) {
         CHECK(ChunkedList_getRowsPerChunk(huge) == 0x80000000u);
 
         CHECK(ChunkedList_size(huge) == 0u);
@@ -5525,11 +5529,11 @@ static fn testCheckedMath() {
         ChunkedList_free(huge);
     }
 
-    ChunkedList *wide = ChunkedList_3(ID_INT, 4096u, 128u);
+    ChunkedList wide = ChunkedList_3(ID_INT, 4096u, 128u);
 
-    CHECK(wide != nullptr);
+    CHECK(wide.pointer != nullptr);
 
-    if (wide) {
+    if (wide.pointer) {
         CHECK(ChunkedList_getRowsPerChunk(wide) == 1u);
 
         CHECK(ChunkedList_addSlot(wide) != nullptr);
@@ -5539,9 +5543,9 @@ static fn testCheckedMath() {
         ChunkedList_free(wide);
     }
 
-    ChunkedList *list = ChunkedList_3(ID_INT, 16u, 128u);
+    ChunkedList list = ChunkedList_3(ID_INT, 16u, 128u);
 
-    if (list) {
+    if (list.pointer) {
         CHECK(ChunkedList_reserve(list, 0u) == true);
 
         CHECK(ChunkedList_getChunkCount(list) == 0u);
@@ -5555,7 +5559,7 @@ static fn testCheckedMath() {
 #define CONC_READERS 2
 #define CONC_TOTAL (CONC_WRITERS * CONC_ROWS)
 
-static ChunkedList *g_concList;
+static ChunkedList g_concList;
 static _Atomic u32 g_concSeq;
 static _Atomic bool g_concDone;
 
@@ -5621,9 +5625,9 @@ static i32 cmpPtr(const_any a, const_any b) {
 static fn testConcurrentWriters() {
     print("[8] concurrent writers claim every row exactly once; readers see no holes");
 
-    ChunkedList *list = ChunkedList_3(ID_INT, 16u, 128u);
+    ChunkedList list = ChunkedList_3(ID_INT, 16u, 128u);
 
-    if (!list) {
+    if (!list.pointer) {
         CHECK(false);
 
         return;
@@ -5722,7 +5726,7 @@ static fn testConcurrentWriters() {
 
     CHECK(distinct);
 
-    g_concList = nullptr;
+    g_concList = ChunkedList_zero();
 
     ChunkedList_free(list);
 }
@@ -5856,11 +5860,11 @@ static fn testSentinels() {
 static fn testGeometry() {
     print("[2] radix geometry: explicit depth, page leaf, pow2 rounding");
 
-    ChunkedList *l3 = (ChunkedList*) RadixList(Row16, 4, 4, 4);
+    ChunkedList l3 = ChunkedList_of(RadixList(Row16, 4, 4, 4));
 
-    CHECK(l3 != nullptr);
+    CHECK(l3.pointer != nullptr);
 
-    if (l3) {
+    if (l3.pointer) {
         CHECK(ChunkedList_getLevels(l3) == 3u);
 
         CHECK(ChunkedList_getRowsPerChunk(l3) == 4u);
@@ -5874,11 +5878,11 @@ static fn testGeometry() {
         ChunkedList_free(l3);
     }
 
-    ChunkedList *l4 = (ChunkedList*) RadixList(Row16, 2, 2, 2, 2);
+    ChunkedList l4 = ChunkedList_of(RadixList(Row16, 2, 2, 2, 2));
 
-    CHECK(l4 != nullptr);
+    CHECK(l4.pointer != nullptr);
 
-    if (l4) {
+    if (l4.pointer) {
         CHECK(ChunkedList_getLevels(l4) == 4u);
 
         CHECK(ChunkedList_getRowsPerChunk(l4) == 2u);
@@ -5886,11 +5890,11 @@ static fn testGeometry() {
         ChunkedList_free(l4);
     }
 
-    ChunkedList *round = (ChunkedList*) RadixList(Row16, 100, 100, 20);
+    ChunkedList round = ChunkedList_of(RadixList(Row16, 100, 100, 20));
 
-    CHECK(round != nullptr);
+    CHECK(round.pointer != nullptr);
 
-    if (round) {
+    if (round.pointer) {
         CHECK(ChunkedList_getRowsPerChunk(round) == 16u);
 
         ChunkedList_free(round);
@@ -5901,11 +5905,11 @@ static fn testGeometry() {
 static fn testLayerDefaults() {
     print("[3] *_LAYER_DEFAULT presets select depth + page leaf");
 
-    ChunkedList *two = (ChunkedList*) RadixList(Row16, CHUNKED_LIST_TWO_LAYER_DEFAULT);
+    ChunkedList two = ChunkedList_of(RadixList(Row16, CHUNKED_LIST_TWO_LAYER_DEFAULT));
 
-    CHECK(two != nullptr);
+    CHECK(two.pointer != nullptr);
 
-    if (two) {
+    if (two.pointer) {
         CHECK(ChunkedList_getLevels(two) == 2u);
 
         CHECK(ChunkedList_getRowsPerChunk(two) == 256u);
@@ -5915,11 +5919,11 @@ static fn testLayerDefaults() {
         ChunkedList_free(two);
     }
 
-    ChunkedList *three = (ChunkedList*) RadixList(Row16, CHUNKED_LIST_THREE_LAYER_DEFAULT);
+    ChunkedList three = ChunkedList_of(RadixList(Row16, CHUNKED_LIST_THREE_LAYER_DEFAULT));
 
-    CHECK(three != nullptr);
+    CHECK(three.pointer != nullptr);
 
-    if (three) {
+    if (three.pointer) {
         CHECK(ChunkedList_getLevels(three) == 3u);
 
         CHECK(ChunkedList_getRowsPerChunk(three) == 256u);
@@ -5927,11 +5931,11 @@ static fn testLayerDefaults() {
         ChunkedList_free(three);
     }
 
-    ChunkedList *ov = (ChunkedList*) RadixList(Row16, CHUNKED_LIST_THREE_LAYER_DEFAULT, 8);
+    ChunkedList ov = ChunkedList_of(RadixList(Row16, CHUNKED_LIST_THREE_LAYER_DEFAULT, 8));
 
-    CHECK(ov != nullptr);
+    CHECK(ov.pointer != nullptr);
 
-    if (ov) {
+    if (ov.pointer) {
         CHECK(ChunkedList_getLevels(ov) == 3u);
 
         ChunkedList_free(ov);
@@ -5942,9 +5946,9 @@ static fn testLayerDefaults() {
 static fn testDeepGrowth() {
     print("[4] 3-level growth: stable rows across root doubling, leaf boundaries");
 
-    ChunkedList *list = (ChunkedList*) RadixList(Row16, 4, 4, 4);
+    ChunkedList list = ChunkedList_of(RadixList(Row16, 4, 4, 4));
 
-    if (!list) {
+    if (!list.pointer) {
         CHECK(false);
 
         return;
@@ -6062,9 +6066,9 @@ static fn chainFn(u8 *chunk, u32 index, any userdata) {
 static fn testChain() {
     print("[5] leaf tail-link chain: nextChunk + forEachChunk");
 
-    ChunkedList *list = (ChunkedList*) RadixList(Row16, 4, 4, 4);
+    ChunkedList list = ChunkedList_of(RadixList(Row16, 4, 4, 4));
 
-    if (!list) {
+    if (!list.pointer) {
         CHECK(false);
 
         return;
@@ -6121,7 +6125,7 @@ static fn testChain() {
 
     CHECK(ChunkedList_nextChunk(list, nullptr) == nullptr);
 
-    CHECK(ChunkedList_nextChunk(nullptr, tail) == nullptr);
+    CHECK(ChunkedList_nextChunk(ChunkedList_zero(), tail) == nullptr);
 
     ChainProbe probe = { 0u, true };
 
@@ -6196,11 +6200,11 @@ static i32 s_collection_g_failures = 0;
 
 /** Exercises the Collection slot interface, including valid access and safe bounds handling. */
 static i32 suite_collection() {
-    Array *a = Array_2(ID_INT, 4);
+    Array a = Array_2(ID_INT, 4);
 
-    CHECK(a != nullptr);
+    CHECK(a.pointer != nullptr);
 
-    Collection *c = (Collection*) a;
+    Collection c = Collection_of(a);
 
     CHECK(Collection_size(c) == 4);
 
@@ -6250,31 +6254,32 @@ static i32 suite_collection() {
 
     CHECK(Collection_readSlotUnsafe(c, 1) == 7);
 
-    CHECK(Collection_readSlotUnsafe(nullptr, 0) == 0);
+    Collection nullCol = Collection_zero();
+    CHECK(Collection_readSlotUnsafe(nullCol, 0) == 0);
 
-    Collection_writeSlotUnsafe(nullptr, 0, 1);
+    Collection_writeSlotUnsafe(nullCol, 0, 1);
 
-    CHECK(Collection_readSlot(nullptr, 0) == 0);
+    CHECK(Collection_readSlot(nullCol, 0) == 0);
 
-    Collection_writeSlot(nullptr, 0, 1);
+    Collection_writeSlot(nullCol, 0, 1);
 
-    CHECK(Collection_size(nullptr) == 0);
+    CHECK(Collection_size(nullCol) == 0);
 
-    CHECK(Collection_capacity(nullptr) == 0);
+    CHECK(Collection_capacity(nullCol) == 0);
 
-    CHECK(Collection_stride(nullptr) == 0);
+    CHECK(Collection_stride(nullCol) == 0);
 
-    CHECK(Collection_elementClassId(nullptr) == 0);
+    CHECK(Collection_elementClassId(nullCol) == 0);
 
-    CHECK(Collection_head(nullptr) == 0);
+    CHECK(Collection_head(nullCol) == 0);
 
-    CHECK(Collection_isEmpty(nullptr));
+    CHECK(Collection_isEmpty(nullCol));
 
-    CHECK(Collection_dataBuffer(nullptr) == nullptr);
+    CHECK(Collection_dataBuffer(nullCol) == nullptr);
 
-    CHECK(Collection_type(nullptr) == 0);
+    CHECK(Collection_type(nullCol) == 0);
 
-    Collection *ac = (Collection*) a;
+    Collection ac = Collection_of(a);
 
     CHECK(Collection_exhaustionCount(ac) == 0);
 
@@ -6290,11 +6295,12 @@ static i32 suite_collection() {
 
     CHECK(Collection_exhaustionCount(ac) == 0);
 
-    CHECK(Collection_exhaustionCount(nullptr) == 0);
+    Collection nullCol2 = Collection_zero();
+    CHECK(Collection_exhaustionCount(nullCol2) == 0);
 
-    CHECK(!Collection_reportExhaustion(nullptr, 16));
+    CHECK(!Collection_reportExhaustion(nullCol2, 16));
 
-    Collection_resetExhaustion(nullptr);
+    Collection_resetExhaustion(nullCol2);
 
     Array_free(a);
 
@@ -6337,13 +6343,13 @@ static i32 suite_deque()
     MemoryArena *arena = MemoryArena();
     CHECK(arena != nullptr);
 
-    Deque *deques[2];
+    Deque deques[2];
     deques[0] = ArrayDeque(u32, 4, arena);
     deques[1] = LinkedDeque(u32, arena);
 
     for(u32 k = 0; k < 2; k++) {
-        Deque *d = deques[k];
-        CHECK(d != nullptr);
+        Deque d = deques[k];
+        CHECK(d.pointer != nullptr);
         CHECK(Deque_isEmpty(d));
         CHECK(Deque_stride(d) == sizeof(u32));
         CHECK(Deque_exhaustionCount(d) == 0);
@@ -6405,7 +6411,7 @@ static i32 suite_deque()
         Deque_free(d);
     }
 
-    Deque *ld = LinkedDeque(u32, arena);
+    Deque ld = LinkedDeque(u32, arena);
     CHECK(LinkedDeque_isLinkedDeque(ld));
     u32 *stableFirst = Deque_emplaceFirst(ld);
     CHECK(stableFirst != nullptr);
@@ -6418,20 +6424,21 @@ static i32 suite_deque()
     CHECK(*stableFirst == 55u);
     Deque_free(ld);
 
-    CHECK(!Deque_addFirst(nullptr, (u32) 1));
-    CHECK(!Deque_addLast(nullptr, (u32) 1));
-    CHECK(!Deque_removeFirst(nullptr));
-    CHECK(!Deque_removeLast(nullptr));
-    CHECK(Deque_peekFirst(nullptr) == nullptr);
-    CHECK(Deque_peekLast(nullptr) == nullptr);
-    CHECK(Deque_get(nullptr, 0) == nullptr);
-    CHECK(Deque_size(nullptr) == 0);
-    CHECK(Deque_isEmpty(nullptr));
-    Deque_free(nullptr);
+    Deque nullD = Deque_zero();
+    CHECK(!Deque_addFirst(nullD, (u32) 1));
+    CHECK(!Deque_addLast(nullD, (u32) 1));
+    CHECK(!Deque_removeFirst(nullD));
+    CHECK(!Deque_removeLast(nullD));
+    CHECK(Deque_peekFirst(nullD) == nullptr);
+    CHECK(Deque_peekLast(nullD) == nullptr);
+    CHECK(Deque_get(nullD, 0) == nullptr);
+    CHECK(Deque_size(nullD) == 0);
+    CHECK(Deque_isEmpty(nullD));
+    Deque_free(nullD);
 
     MemoryArena *oomArena = MemoryArena_pages(2);
-    Deque *oomDeque = ArrayDeque(u32, 4, oomArena);
-    CHECK(oomDeque != nullptr);
+    Deque oomDeque = ArrayDeque(u32, 4, oomArena);
+    CHECK(oomDeque.pointer != nullptr);
     CHECK(!Deque_reserve(oomDeque, 65536u));
     CHECK(Deque_exhaustionCount(oomDeque) >= 1u);
     Deque_free(oomDeque);
@@ -6536,15 +6543,15 @@ static i32 suite_exhaustion() {
     MemoryArena *tinyExhaustArena = MemoryArena_pages(1);
     CHECK(tinyExhaustArena != nullptr);
 
-    List *tooBig = ArrayList(u32, 100000u, tinyExhaustArena);
+    List tooBig = ArrayList(u32, 100000u, tinyExhaustArena);
 
-    CHECK(tooBig == nullptr);
+    CHECK(tooBig.pointer == nullptr);
 
     CHECK(Struct_constructionExhaustionCount() == 1);
 
-    List *ok = ArrayList(u32);
+    List ok = ArrayList(u32);
 
-    CHECK(ok != nullptr);
+    CHECK(ok.pointer != nullptr);
 
     CHECK(Struct_constructionExhaustionCount() == 1);
 
@@ -6605,7 +6612,7 @@ static inline pthread_mutex_t *AddArg_lock(const AddArg *arg)
     return (*arg).lock;
 }
 ;;GETTER
-static inline List *AddArg_list(const AddArg *arg)
+static inline List AddArg_list(const AddArg *arg)
 {
     return (*arg).list;
 }
@@ -6702,7 +6709,7 @@ static fn visitSumU32(any element, bytes index, any userdata)
     ListVisitCtx_setSum(ctx, ListVisitCtx_sum(ctx) + (u64) (*val));
 }
 
-static u64 sumPolymorphicU32(const List *list)
+static u64 sumPolymorphicU32(List list)
 {
     u64 total = 0;
     bytes count = List_count(list);
@@ -6724,7 +6731,7 @@ static any adder(any userData)
 
     u32 count = AddArg_count(arg);
     pthread_mutex_t *lock = AddArg_lock(arg);
-    List *list = AddArg_list(arg);
+    List list = AddArg_list(arg);
     u32 base = AddArg_base(arg);
 
     for(u32 i = 0; i < count; i++) {
@@ -6746,8 +6753,8 @@ static i32 suite_list()
     CHECK(isoArena != nullptr);
     bytes baselineBytes = MemoryArena_activeBytes(isoArena);
 
-    List *list = ArrayList(u32, 4, isoArena);
-    CHECK(list != nullptr);
+    List list = ArrayList(u32, 4, isoArena);
+    CHECK(list.pointer != nullptr);
     CHECK(ArrayList_isArrayList(list));
     CHECK(!LinkedList_isLinkedList(list));
     CHECK(!ChunkedList_isChunkedList(list));
@@ -6834,8 +6841,8 @@ static i32 suite_list()
     List_free(list);
     CHECK(MemoryArena_activeBytes(isoArena) == baselineBytes);
 
-    List *lazy = ArrayList(u32, 0, isoArena);
-    CHECK(lazy != nullptr);
+    List lazy = ArrayList(u32, 0, isoArena);
+    CHECK(lazy.pointer != nullptr);
     CHECK(List_capacity(lazy) == 0);
     CHECK(ArrayList_data(lazy) == nullptr);
     CHECK(List_add(lazy, (u32) 10u));
@@ -6844,8 +6851,8 @@ static i32 suite_list()
     List_free(lazy);
     CHECK(MemoryArena_activeBytes(isoArena) == baselineBytes);
 
-    List *strings = ArrayList(string, 4, isoArena);
-    CHECK(strings != nullptr);
+    List strings = ArrayList(string, 4, isoArena);
+    CHECK(strings.pointer != nullptr);
     CHECK(List_stride(strings) == sizeof(string));
     CHECK(List_add(strings, "alpha"));
     CHECK(List_add(strings, "beta"));
@@ -6855,8 +6862,8 @@ static i32 suite_list()
     CHECK(s1 != nullptr && memcmp(s1, "beta", 5) == 0);
     List_free(strings);
 
-    List *records = ArrayList(ListDemoRecord, 4, isoArena);
-    CHECK(records != nullptr);
+    List records = ArrayList(ListDemoRecord, 4, isoArena);
+    CHECK(records.pointer != nullptr);
     CHECK(List_stride(records) == sizeof(ListDemoRecord));
     CHECK(List_alignment(records) == alignof(ListDemoRecord));
     ListDemoRecord *emplaced = List_emplace(records);
@@ -6886,8 +6893,8 @@ static i32 suite_list()
     List_free(records);
     CHECK(MemoryArena_activeBytes(isoArena) == baselineBytes);
 
-    List *linked = LinkedList(ListDemoRecord, isoArena);
-    CHECK(linked != nullptr);
+    List linked = LinkedList(ListDemoRecord, isoArena);
+    CHECK(linked.pointer != nullptr);
     CHECK(LinkedList_isLinkedList(linked));
     CHECK(!ArrayList_isArrayList(linked));
     CHECK(ArrayList_get(linked, 0u) == nullptr);
@@ -6923,8 +6930,8 @@ static i32 suite_list()
     List_free(linked);
     CHECK(MemoryArena_activeBytes(isoArena) == baselineBytes);
 
-    List *chunked = ChunkedList(ListDemoRecord, 256u, isoArena);
-    CHECK(chunked != nullptr);
+    List chunked = ChunkedList(ListDemoRecord, 256u, isoArena);
+    CHECK(chunked.pointer != nullptr);
     CHECK(ChunkedList_isChunkedList(chunked));
     CHECK(List_kind(chunked) == LIST_KIND_CHUNKED);
     CHECK(List_reserve(chunked, 64u));
@@ -6948,22 +6955,22 @@ static i32 suite_list()
     List_free(chunked);
     CHECK(MemoryArena_activeBytes(isoArena) == baselineBytes);
 
-    List *radixList = RadixList(Row16, 4, 4, 4);
-    CHECK(radixList != nullptr);
+    List radixList = RadixList(Row16, 4, 4, 4);
+    CHECK(radixList.pointer != nullptr);
     CHECK(ChunkedList_isChunkedList(radixList));
-    CHECK(ChunkedList_getLevels((ChunkedList*) radixList) == 3u);
+    CHECK(ChunkedList_getLevels(ChunkedList_of(radixList)) == 3u);
     Row16 *wSlot = List_emplace(radixList);
     CHECK(wSlot != nullptr);
     ListRow16_setA(wSlot, 42u);
     CHECK(Row16_a((Row16*) List_get(radixList, 0u)) == 42u);
-    CHECK(ChunkedList_size((ChunkedList*) radixList) == 1u);
+    CHECK(ChunkedList_size(ChunkedList_of(radixList)) == 1u);
     CHECK(List_count(radixList) == 1u);
     List_free(radixList);
 
-    List *polyArr = ArrayList(u32, 8, isoArena);
-    List *polyLink = LinkedList(u32, isoArena);
-    List *polyChunk = ChunkedList(u32, 128u, isoArena);
-    CHECK(polyArr != nullptr && polyLink != nullptr && polyChunk != nullptr);
+    List polyArr = ArrayList(u32, 8, isoArena);
+    List polyLink = LinkedList(u32, isoArena);
+    List polyChunk = ChunkedList(u32, 128u, isoArena);
+    CHECK(polyArr.pointer != nullptr && polyLink.pointer != nullptr && polyChunk.pointer != nullptr);
 
     for(u32 i = 1u; i <= 25u; i++) {
         CHECK(List_add(polyArr, i));
@@ -6992,14 +6999,14 @@ static i32 suite_list()
     List_free(polyChunk);
     CHECK(MemoryArena_activeBytes(isoArena) == baselineBytes);
 
-    CHECK(ArrayList(Over64) == nullptr);
-    CHECK(LinkedList(Over64) == nullptr);
-    CHECK(ChunkedList(Over64) == nullptr);
+    CHECK(ArrayList(Over64).pointer == nullptr);
+    CHECK(LinkedList(Over64).pointer == nullptr);
+    CHECK(ChunkedList(Over64).pointer == nullptr);
 
     MemoryArena *oomArena = MemoryArena_pages(2);
     CHECK(oomArena != nullptr);
-    List *oomList = ArrayList(u64, 4, oomArena);
-    CHECK(oomList != nullptr);
+    List oomList = ArrayList(u64, 4, oomArena);
+    CHECK(oomList.pointer != nullptr);
     CHECK(List_add(oomList, (u64) 111ull));
     CHECK(List_add(oomList, (u64) 222ull));
     CHECK(!List_reserve(oomList, 65536u));
@@ -7010,29 +7017,31 @@ static i32 suite_list()
     List_free(oomList);
     MemoryArena_destroy(oomArena);
 
-    CHECK(List_get(nullptr, 0u) == nullptr);
-    CHECK(List_first(nullptr) == nullptr);
-    CHECK(List_last(nullptr) == nullptr);
-    CHECK(List_emplace(nullptr) == nullptr);
-    CHECK(!List_add(nullptr, (u32) 1u));
-    CHECK(!List_set(nullptr, 0u, (u32) 1u));
-    CHECK(!List_insert(nullptr, 0u, (u32) 1u));
-    CHECK(!List_remove(nullptr, 0u));
-    CHECK(!List_reserve(nullptr, 4u));
-    CHECK(List_count(nullptr) == 0u);
-    CHECK(List_isEmpty(nullptr));
-    CHECK(List_indexOf(nullptr, (u32) 1u) == -1);
-    List_clear(nullptr);
-    List_free(nullptr);
-    ArrayList_free(nullptr);
-    LinkedList_free(nullptr);
-    ChunkedList_free(nullptr);
+    List nullList = List_zero();
+    CHECK(List_get(nullList, 0u) == nullptr);
+    CHECK(List_first(nullList) == nullptr);
+    CHECK(List_last(nullList) == nullptr);
+    CHECK(List_emplace(nullList) == nullptr);
+    CHECK(!List_add(nullList, (u32) 1u));
+    CHECK(!List_set(nullList, 0u, (u32) 1u));
+    CHECK(!List_insert(nullList, 0u, (u32) 1u));
+    CHECK(!List_remove(nullList, 0u));
+    CHECK(!List_reserve(nullList, 4u));
+    CHECK(List_count(nullList) == 0u);
+    CHECK(List_isEmpty(nullList));
+    CHECK(List_indexOf(nullList, (u32) 1u) == -1);
+    List_clear(nullList);
+    List_free(nullList);
+    ArrayList_free(nullList);
+    LinkedList_free(nullList);
+    ChunkedList nullChunkList = ChunkedList_zero();
+    ChunkedList_free(nullChunkList);
 
     MemoryArena_destroy(isoArena);
 
     enum { THREADS = 4, PER_THREAD = 250000 };
 
-    List *big = ArrayList(u32, 4);
+    List big = ArrayList(u32, 4);
 
     pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 
@@ -7155,13 +7164,13 @@ static i32 suite_map()
     MemoryArena *arena = MemoryArena();
     CHECK(arena != nullptr);
 
-    Map *maps[2];
+    Map maps[2];
     maps[0] = HashMap(u32, u64, 8, arena);
     maps[1] = LinkedHashMap(u32, u64, 8, arena);
 
     for(u32 k = 0; k < 2; k++) {
-        Map *m = maps[k];
-        CHECK(m != nullptr);
+        Map m = maps[k];
+        CHECK(m.pointer != nullptr);
         CHECK(Map_isEmpty(m));
         CHECK(Map_size(m) == 0);
         CHECK(Map_exhaustionCount(m) == 0);
@@ -7210,10 +7219,10 @@ static i32 suite_map()
             CHECK(lv != nullptr && *lv == 400u);
         }
 
-        List *keys = Map_keys(m);
-        List *vals = Map_values(m);
-        CHECK(keys != nullptr && List_count(keys) == 3);
-        CHECK(vals != nullptr && List_count(vals) == 3);
+        List keys = Map_keys(m);
+        List vals = Map_values(m);
+        CHECK(keys.pointer != nullptr && List_count(keys) == 3);
+        CHECK(vals.pointer != nullptr && List_count(vals) == 3);
 
         if(LinkedHashMap_isLinkedHashMap(m)) {
             CHECK(List_getAs(keys, 0, u32) == 20u);
@@ -7260,8 +7269,8 @@ static i32 suite_map()
         Map_free(m);
     }
 
-    Map *strMap = HashMap(string, ListDemoRecord, 8, arena);
-    CHECK(strMap != nullptr);
+    Map strMap = HashMap(string, ListDemoRecord, 8, arena);
+    CHECK(strMap.pointer != nullptr);
     utf8 k1[16];
     utf8 k2[16];
     memcpy(k1, "hero_slot", 10);
@@ -7274,18 +7283,19 @@ static i32 suite_map()
     CHECK(got != nullptr && ListDemoRecord_id(got) == 5u);
     Map_free(strMap);
 
-    CHECK(!Map_put(nullptr, (u32) 1, (u64) 1));
-    CHECK(Map_get(nullptr, (u32) 1) == nullptr);
-    CHECK(!Map_containsKey(nullptr, (u32) 1));
-    CHECK(!Map_remove(nullptr, (u32) 1));
-    CHECK(Map_size(nullptr) == 0);
-    CHECK(Map_isEmpty(nullptr));
-    CHECK(Map_keys(nullptr) == nullptr);
-    Map_free(nullptr);
+    Map nullM = Map_zero();
+    CHECK(!Map_put(nullM, (u32) 1, (u64) 1));
+    CHECK(Map_get(nullM, (u32) 1) == nullptr);
+    CHECK(!Map_containsKey(nullM, (u32) 1));
+    CHECK(!Map_remove(nullM, (u32) 1));
+    CHECK(Map_size(nullM) == 0);
+    CHECK(Map_isEmpty(nullM));
+    CHECK(Map_keys(nullM).pointer == nullptr);
+    Map_free(nullM);
 
     MemoryArena *oomArena = MemoryArena_pages(2);
-    Map *oomMap = HashMap(u32, u64, 4, oomArena);
-    CHECK(oomMap != nullptr);
+    Map oomMap = HashMap(u32, u64, 4, oomArena);
+    CHECK(oomMap.pointer != nullptr);
     CHECK(!Map_reserve(oomMap, 65536u));
     CHECK(Map_exhaustionCount(oomMap) >= 1u);
     Map_free(oomMap);
@@ -7333,13 +7343,13 @@ static i32 suite_queue()
     MemoryArena *arena = MemoryArena();
     CHECK(arena != nullptr);
 
-    Queue *queues[2];
+    Queue queues[2];
     queues[0] = ArrayQueue(u32, 4, arena);
     queues[1] = LinkedQueue(u32, arena);
 
     for(u32 k = 0; k < 2; k++) {
-        Queue *q = queues[k];
-        CHECK(q != nullptr);
+        Queue q = queues[k];
+        CHECK(q.pointer != nullptr);
         CHECK(Queue_isEmpty(q));
         CHECK(Queue_stride(q) == sizeof(u32));
         CHECK(Queue_exhaustionCount(q) == 0);
@@ -7393,7 +7403,7 @@ static i32 suite_queue()
         Queue_free(q);
     }
 
-    Queue *lq = LinkedQueue(u32, arena);
+    Queue lq = LinkedQueue(u32, arena);
     CHECK(LinkedQueue_isLinkedQueue(lq));
     u32 *stable = Queue_emplace(lq);
     CHECK(stable != nullptr);
@@ -7405,17 +7415,18 @@ static i32 suite_queue()
     CHECK(Queue_peek(lq) == stable && *stable == 88u);
     Queue_free(lq);
 
-    CHECK(!Queue_push(nullptr, (u32) 1));
-    CHECK(!Queue_pop(nullptr));
-    CHECK(Queue_peek(nullptr) == nullptr);
-    CHECK(Queue_get(nullptr, 0) == nullptr);
-    CHECK(Queue_size(nullptr) == 0);
-    CHECK(Queue_isEmpty(nullptr));
-    Queue_free(nullptr);
+    Queue nullQ = Queue_zero();
+    CHECK(!Queue_push(nullQ, (u32) 1));
+    CHECK(!Queue_pop(nullQ));
+    CHECK(Queue_peek(nullQ) == nullptr);
+    CHECK(Queue_get(nullQ, 0) == nullptr);
+    CHECK(Queue_size(nullQ) == 0);
+    CHECK(Queue_isEmpty(nullQ));
+    Queue_free(nullQ);
 
     MemoryArena *oomArena = MemoryArena_pages(2);
-    Queue *oomQ = ArrayQueue(u32, 4, oomArena);
-    CHECK(oomQ != nullptr);
+    Queue oomQ = ArrayQueue(u32, 4, oomArena);
+    CHECK(oomQ.pointer != nullptr);
     CHECK(!Queue_reserve(oomQ, 65536u));
     CHECK(Queue_exhaustionCount(oomQ) >= 1u);
     Queue_free(oomQ);
@@ -7868,13 +7879,13 @@ static i32 suite_set()
     MemoryArena *arena = MemoryArena();
     CHECK(arena != nullptr);
 
-    Set *sets[2];
+    Set sets[2];
     sets[0] = HashSet(u32, 8, arena);
     sets[1] = LinkedHashSet(u32, 8, arena);
 
     for(u32 k = 0; k < 2; k++) {
-        Set *s = sets[k];
-        CHECK(s != nullptr);
+        Set s = sets[k];
+        CHECK(s.pointer != nullptr);
         CHECK(Set_isEmpty(s));
         CHECK(Set_size(s) == 0);
         CHECK(Set_exhaustionCount(s) == 0);
@@ -7920,8 +7931,8 @@ static i32 suite_set()
         if(LinkedHashSet_isLinkedHashSet(s))
             CHECK(Set_get(s, (u32) 20) == stableBefore);
 
-        List *asList = Set_toList(s);
-        CHECK(asList != nullptr && List_size(asList) == 1002);
+        List asList = Set_toList(s);
+        CHECK(asList.pointer != nullptr && List_size(asList) == 1002);
 
         if(LinkedHashSet_isLinkedHashSet(s)) {
             CHECK(List_getAs(asList, 0, u32) == 20u);
@@ -7943,8 +7954,8 @@ static i32 suite_set()
         Set_free(s);
     }
 
-    Set *strSet = HashSet(string, 8, arena);
-    CHECK(strSet != nullptr);
+    Set strSet = HashSet(string, 8, arena);
+    CHECK(strSet.pointer != nullptr);
     utf8 aBuf[16];
     utf8 bBuf[16];
     memcpy(aBuf, "token_x", 8);
@@ -7958,17 +7969,18 @@ static i32 suite_set()
     CHECK(!Set_contains(strSet, sA));
     Set_free(strSet);
 
-    CHECK(!Set_add(nullptr, (u32) 1));
-    CHECK(!Set_contains(nullptr, (u32) 1));
-    CHECK(!Set_remove(nullptr, (u32) 1));
-    CHECK(Set_size(nullptr) == 0);
-    CHECK(Set_isEmpty(nullptr));
-    CHECK(Set_toList(nullptr) == nullptr);
-    Set_free(nullptr);
+    Set nullS = Set_zero();
+    CHECK(!Set_add(nullS, (u32) 1));
+    CHECK(!Set_contains(nullS, (u32) 1));
+    CHECK(!Set_remove(nullS, (u32) 1));
+    CHECK(Set_size(nullS) == 0);
+    CHECK(Set_isEmpty(nullS));
+    CHECK(Set_toList(nullS).pointer == nullptr);
+    Set_free(nullS);
 
     MemoryArena *oomArena = MemoryArena_pages(2);
-    Set *oomSet = HashSet(u32, 4, oomArena);
-    CHECK(oomSet != nullptr);
+    Set oomSet = HashSet(u32, 4, oomArena);
+    CHECK(oomSet.pointer != nullptr);
     CHECK(!Set_reserve(oomSet, 65536u));
     CHECK(Set_exhaustionCount(oomSet) >= 1u);
     Set_free(oomSet);
@@ -8033,10 +8045,10 @@ static i32 suite_stack_observability()
     MemoryArena *smallArena = MemoryArena_pages(4);
     CHECK("small arena initialized", smallArena != nullptr);
 
-    Stack *s = ArrayStack(u32, 16, smallArena);
-    CHECK("stack constructed", s != nullptr && Stack_stride(s) == sizeof(u32));
+    Stack s = ArrayStack(u32, 16, smallArena);
+    CHECK("stack constructed", s.pointer != nullptr && Stack_stride(s) == sizeof(u32));
 
-    TryValue nullTry = Stack_pushTry(nullptr, (u32) 1);
+    TryValue nullTry = Stack_pushTry(Stack_zero(), (u32) 1);
     CHECK("null stack -> TRY_NULL_ARG", TryValue_getCode(&nullTry) == TRY_NULL_ARG);
 
     TryValue badWidth = Stack_pushTry(s, (u64) 1);
@@ -8122,13 +8134,13 @@ static i32 suite_stack()
     MemoryArena *arena = MemoryArena();
     CHECK(arena != nullptr);
 
-    Stack *stacks[2];
+    Stack stacks[2];
     stacks[0] = ArrayStack(u32, 4, arena);
     stacks[1] = LinkedStack(u32, arena);
 
     for(u32 k = 0; k < 2; k++) {
-        Stack *s = stacks[k];
-        CHECK(s != nullptr);
+        Stack s = stacks[k];
+        CHECK(s.pointer != nullptr);
         CHECK(Stack_exhaustionCount(s) == 0);
         CHECK(Stack_isEmpty(s));
         CHECK(Stack_size(s) == 0);
@@ -8174,7 +8186,7 @@ static i32 suite_stack()
         Stack_free(s);
     }
 
-    Stack *ls = LinkedStack(u32, arena);
+    Stack ls = LinkedStack(u32, arena);
     CHECK(LinkedStack_isLinkedStack(ls));
     u32 *stableBottom = Stack_emplace(ls);
     CHECK(stableBottom != nullptr);
@@ -8186,15 +8198,16 @@ static i32 suite_stack()
     CHECK(Stack_get(ls, 0) == stableBottom && *stableBottom == 333u);
     Stack_free(ls);
 
-    TryValue nullPush = Stack_pushTry(nullptr, (u32) 7);
+    Stack nullStack = Stack_zero();
+    TryValue nullPush = Stack_pushTry(nullStack, (u32) 7);
     CHECK(TryValue_getCode(&nullPush) == TRY_NULL_ARG);
-    CHECK(!Stack_push(nullptr, (u32) 1));
-    CHECK(!Stack_pop(nullptr));
-    CHECK(Stack_peek(nullptr) == nullptr);
-    CHECK(Stack_get(nullptr, 0) == nullptr);
-    CHECK(Stack_size(nullptr) == 0);
-    CHECK(Stack_isEmpty(nullptr));
-    Stack_free(nullptr);
+    CHECK(!Stack_push(nullStack, (u32) 1));
+    CHECK(!Stack_pop(nullStack));
+    CHECK(Stack_peek(nullStack) == nullptr);
+    CHECK(Stack_get(nullStack, 0) == nullptr);
+    CHECK(Stack_size(nullStack) == 0);
+    CHECK(Stack_isEmpty(nullStack));
+    Stack_free(nullStack);
 
     CHECK(MemoryArena_activeBytes(arena) == 0);
     MemoryArena_destroy(arena);
@@ -8316,13 +8329,13 @@ static i32 suite_stride() {
 
     CHECK(Memory_init(0));
 
-    List *verts = ArrayList(TestCustomVertex, 4u);
+    List verts = ArrayList(TestCustomVertex, 4u);
 
-    Array *arr = Array_2(0x4200u, 2u);
+    Array arr = Array_2(0x4200u, 2u);
 
-    CHECK(verts != nullptr && List_stride(verts) == sizeof(TestCustomVertex));
+    CHECK(verts.pointer != nullptr && List_stride(verts) == sizeof(TestCustomVertex));
 
-    CHECK(arr != nullptr && Array_stride(arr) == sizeof(TestCustomVertex));
+    CHECK(arr.pointer != nullptr && Array_stride(arr) == sizeof(TestCustomVertex));
 
     TestCustomVertex *vslot = List_emplace(verts);
 
@@ -9383,13 +9396,13 @@ static i32 suite_graph()
     MemoryArena *arena = MemoryArena();
     CHECK(arena != nullptr);
 
-    Graph *graphs[2];
+    Graph graphs[2];
     graphs[0] = ArrayGraph(GraphCity, GraphRoad, arena);
     graphs[1] = LinkedGraph(GraphCity, GraphRoad, arena);
 
     for(u32 k = 0; k < 2; k++) {
-        Graph *g = graphs[k];
-        CHECK(g != nullptr);
+        Graph g = graphs[k];
+        CHECK(g.pointer != nullptr);
         CHECK(Graph_isEmpty(g));
         CHECK(Graph_vertexCount(g) == 0);
         CHECK(Graph_edgeCount(g) == 0);
@@ -9451,8 +9464,8 @@ static i32 suite_graph()
         CHECK(GraphVisitCtx_visits(&vctx) == 2);
         CHECK(GraphVisitCtx_totalDistance(&vctx) == 1510.0f);
 
-        List *nbrs = Graph_neighbors(g, v0);
-        CHECK(nbrs != nullptr && List_count(nbrs) == 2);
+        List nbrs = Graph_neighbors(g, v0);
+        CHECK(nbrs.pointer != nullptr && List_count(nbrs) == 2);
         List_free(nbrs);
 
         CHECK(Graph_removeEdge(g, v0, v1));
@@ -9492,10 +9505,10 @@ static i32 suite_graph()
         Graph_free(g);
     }
 
-    Graph *weightedA = ArrayGraph(u32);
-    Graph *weightedL = LinkedGraph(u32);
-    CHECK(weightedA != nullptr && Graph_edgeStride(weightedA) == sizeof(f32));
-    CHECK(weightedL != nullptr && Graph_edgeStride(weightedL) == sizeof(f32));
+    Graph weightedA = ArrayGraph(u32);
+    Graph weightedL = LinkedGraph(u32);
+    CHECK(weightedA.pointer != nullptr && Graph_edgeStride(weightedA) == sizeof(f32));
+    CHECK(weightedL.pointer != nullptr && Graph_edgeStride(weightedL) == sizeof(f32));
     u32 a0 = Graph_addVertex(weightedA, (u32) 10);
     u32 a1 = Graph_addVertex(weightedA, (u32) 20);
     CHECK(Graph_addEdge(weightedA, a0, a1, 3.5f));
@@ -9503,11 +9516,12 @@ static i32 suite_graph()
     Graph_free(weightedA);
     Graph_free(weightedL);
 
-    CHECK(Graph_addVertex(nullptr, (u32) 1) == GRAPH_INVALID_VERTEX);
-    CHECK(Graph_vertex(nullptr, 0) == nullptr);
-    CHECK(!Graph_hasEdge(nullptr, 0, 1));
-    CHECK(Graph_neighbors(nullptr, 0) == nullptr);
-    Graph_free(nullptr);
+    Graph nullG = Graph_zero();
+    CHECK(Graph_addVertex(nullG, (u32) 1) == GRAPH_INVALID_VERTEX);
+    CHECK(Graph_vertex(nullG, 0) == nullptr);
+    CHECK(!Graph_hasEdge(nullG, 0, 1));
+    CHECK(Graph_neighbors(nullG, 0).pointer == nullptr);
+    Graph_free(nullG);
 
     CHECK(MemoryArena_activeBytes(arena) == 0);
     MemoryArena_destroy(arena);

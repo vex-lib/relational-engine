@@ -28,16 +28,16 @@
  * u32 tombstones   - number of DELETED slots currently occupying probe chains
  */
 ;;CLASSNAME("HashMap")
-typedef struct HashMap {
-    Map base;
+CLASS(HashMap) {
+    MapData base;
     bytes keyOffset;
     bytes valOffset;
     bytes slotStride;
     u32 tombstones;
-} HashMap;
+};
 
-Map *HashMap_newLayout(ElementLayout keyLayout, ElementLayout valLayout,
-                       bytes initialCapacity, MemoryArena *arena);
+Map HashMap_newLayout(ElementLayout keyLayout, ElementLayout valLayout,
+                      bytes initialCapacity, MemoryArena *arena);
 
 #define HashMap_ctor_2(K, V)             HashMap_newLayout(ElementLayout_of(K), ElementLayout_of(V), HASH_MAP_DEFAULT_CAPACITY, Re_arena())
 #define HashMap_ctor_3(K, V, cap)        HashMap_newLayout(ElementLayout_of(K), ElementLayout_of(V), (cap), Re_arena())
@@ -46,18 +46,18 @@ Map *HashMap_newLayout(ElementLayout keyLayout, ElementLayout valLayout,
 
 #define Map(...)                         HashMap(__VA_ARGS__)
 
-bool HashMap_isHashMap(const Map *self);
-bool HashMap_putBytes(Map *self, const_any key, bytes keyBytes, const_any val, bytes valBytes);
-any HashMap_emplaceBytes(Map *self, const_any key, bytes keyBytes, bool *outInserted);
-any HashMap_getBytes(const Map *self, const_any key, bytes keyBytes);
-bool HashMap_containsKeyBytes(const Map *self, const_any key, bytes keyBytes);
-bool HashMap_removeBytes(Map *self, const_any key, bytes keyBytes);
-fn HashMap_clear(Map *self);
-bool HashMap_reserve(Map *self, bytes minCapacity);
-List *HashMap_keys(const Map *self);
-List *HashMap_values(const Map *self);
-fn HashMap_forEach(Map *self, MapVisitFn visit, any userdata);
-fn HashMap_free(Map *self);
+bool HashMap_isHashMap(Map self);
+bool HashMap_putBytes(Map self, const_any key, bytes keyBytes, const_any val, bytes valBytes);
+any HashMap_emplaceBytes(Map self, const_any key, bytes keyBytes, bool *outInserted);
+any HashMap_getBytes(Map self, const_any key, bytes keyBytes);
+bool HashMap_containsKeyBytes(Map self, const_any key, bytes keyBytes);
+bool HashMap_removeBytes(Map self, const_any key, bytes keyBytes);
+fn HashMap_clear(Map self);
+bool HashMap_reserve(Map self, bytes minCapacity);
+List HashMap_keys(Map self);
+List HashMap_values(Map self);
+fn HashMap_forEach(Map self, MapVisitFn visit, any userdata);
+#define HashMap_free(obj) Map_free(obj)
 
 #define HashMap_put(map, key, val)                                               \
     ({                                                                           \

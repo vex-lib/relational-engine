@@ -57,6 +57,43 @@
  * ============================================================================
  */
 
+;;GETTER
+static inline const GraphOps *lgGraph_ops(const GraphData *x)
+{
+    return (*x).ops;
+}
+
+;;GETTER
+static inline MemoryArena *lgGraph_arena(const GraphData *x)
+{
+    return (*x).arena;
+}
+
+;;GETTER
+static inline ElementLayout lgGraph_vertexLayout(const GraphData *x)
+{
+    return (*x).vertexLayout;
+}
+
+;;GETTER
+static inline ElementLayout lgGraph_edgeLayout(const GraphData *x)
+{
+    return (*x).edgeLayout;
+}
+
+;;GETTER
+static inline GraphKind lgOps_kind(const GraphOps *ops)
+{
+    return (*ops).kind;
+}
+
+;;GETTER
+static inline GraphData *lgObj_base(LinkedGraphData *obj)
+{
+    return &(*obj).base;
+}
+
+
 static GraphOps s_linkedGraphOps;
 static SpinLock s_linkedGraphOpsLock = SPIN_LOCK_INIT;
 static atomic_bool s_linkedGraphOpsReady = false;
@@ -142,97 +179,97 @@ static inline fn LgVert_setPad(LinkedGraphVertex *v)
 }
 
 ;;GETTER
-static inline LinkedGraphVertex **Lg_index(const LinkedGraph *lg)
+static inline LinkedGraphVertex **Lg_index(const LinkedGraphData *lg)
 {
     return (*lg).index;
 }
 
 ;;GETTER
-static inline LinkedGraphVertex *Lg_head(const LinkedGraph *lg)
+static inline LinkedGraphVertex *Lg_head(const LinkedGraphData *lg)
 {
     return (*lg).head;
 }
 
 ;;GETTER
-static inline LinkedGraphVertex *Lg_tail(const LinkedGraph *lg)
+static inline LinkedGraphVertex *Lg_tail(const LinkedGraphData *lg)
 {
     return (*lg).tail;
 }
 
 ;;GETTER
-static inline bytes Lg_vertexNodeBytes(const LinkedGraph *lg)
+static inline bytes Lg_vertexNodeBytes(const LinkedGraphData *lg)
 {
     return (*lg).vertexNodeBytes;
 }
 
 ;;GETTER
-static inline bytes Lg_edgeNodeBytes(const LinkedGraph *lg)
+static inline bytes Lg_edgeNodeBytes(const LinkedGraphData *lg)
 {
     return (*lg).edgeNodeBytes;
 }
 
 ;;GETTER
-static inline bytes Lg_edgeTotal(const LinkedGraph *lg)
+static inline bytes Lg_edgeTotal(const LinkedGraphData *lg)
 {
     return (*lg).edgeTotal;
 }
 
 ;;SETTER
-static inline fn Lg_setIndex(LinkedGraph *lg, LinkedGraphVertex **index)
+static inline fn Lg_setIndex(LinkedGraphData *lg, LinkedGraphVertex **index)
 {
     (*lg).index = index;
 }
 
 ;;SETTER
-static inline fn Lg_setHead(LinkedGraph *lg, LinkedGraphVertex *head)
+static inline fn Lg_setHead(LinkedGraphData *lg, LinkedGraphVertex *head)
 {
     (*lg).head = head;
 }
 
 ;;SETTER
-static inline fn Lg_setTail(LinkedGraph *lg, LinkedGraphVertex *tail)
+static inline fn Lg_setTail(LinkedGraphData *lg, LinkedGraphVertex *tail)
 {
     (*lg).tail = tail;
 }
 
 ;;SETTER
-static inline fn Lg_setVertexNodeBytes(LinkedGraph *lg, bytes n)
+static inline fn Lg_setVertexNodeBytes(LinkedGraphData *lg, bytes n)
 {
     (*lg).vertexNodeBytes = n;
 }
 
 ;;SETTER
-static inline fn Lg_setEdgeNodeBytes(LinkedGraph *lg, bytes n)
+static inline fn Lg_setEdgeNodeBytes(LinkedGraphData *lg, bytes n)
 {
     (*lg).edgeNodeBytes = n;
 }
 
 ;;SETTER
-static inline fn Lg_setEdgeTotal(LinkedGraph *lg, bytes total)
+static inline fn Lg_setEdgeTotal(LinkedGraphData *lg, bytes total)
 {
     (*lg).edgeTotal = total;
 }
 
 ;;GETTER
-static inline u32 LgColl_activeCount(const Collection *c)
+static inline u32 LgColl_activeCount(const CollectionData *c)
 {
     return (*c).activeCount;
 }
 
 ;;GETTER
-static inline u32 LgColl_capacity(const Collection *c)
+static inline u32 LgColl_capacity(const CollectionData *c)
 {
     return (*c).capacity;
 }
 
 ;;SETTER
-static inline fn LgColl_setActiveCount(Collection *c, u32 count)
+static inline fn LgColl_setActiveCount(CollectionData *c, u32 count)
 {
     (*c).activeCount = count;
 }
 
 ;;SETTER
-static inline fn LgColl_setCapacity(Collection *c, u32 cap)
+static inline fn LgColl_setCapacity(CollectionData *c, u32 cap)
 {
     (*c).capacity = cap;
 }
@@ -247,10 +284,10 @@ static inline u8 *lgEdgePayload(LinkedGraphEdge *e)
     return ((u8*) e) + sizeof(LinkedGraphEdge);
 }
 
-static bool linkedGraphGrowIndex(LinkedGraph *lg, bytes minCap)
+static bool linkedGraphGrowIndex(LinkedGraphData *lg, bytes minCap)
 {
-    Graph *self = (Graph*) lg;
-    Collection *c = (Collection*) lg;
+    GraphData *self = (GraphData*) lg;
+    CollectionData *c = (CollectionData*) lg;
     u32 oldCap = LgColl_capacity(c);
     bytes newCap = oldCap == 0 ? LINKED_GRAPH_DEFAULT_INDEX_CAPACITY : (bytes) oldCap;
 
@@ -261,26 +298,26 @@ static bool linkedGraphGrowIndex(LinkedGraph *lg, bytes minCap)
                 break;
             }
 
-            return Collection_reportExhaustion(c, 0);
+            return collection_reportExhaustion(c, 0);
         }
 
         newCap <<= 1u;
     }
 
     if(newCap >= (bytes) UINT32_MAX)
-        return Collection_reportExhaustion(c, 0);
+        return collection_reportExhaustion(c, 0);
 
     bytes allocBytes = 0;
 
     if(ckd_mul(&allocBytes, newCap, sizeof(LinkedGraphVertex*)))
-        return Collection_reportExhaustion(c, 0);
+        return collection_reportExhaustion(c, 0);
 
-    MemoryArena *arena = Graph_arena(self);
+    MemoryArena *arena = lgGraph_arena(self);
     LinkedGraphVertex **newIdx = (LinkedGraphVertex**) Memory_alloc(
         TYPE_BYTE_ARRAY, arena, allocBytes);
 
     if(!newIdx)
-        return Collection_reportExhaustion(c, allocBytes);
+        return collection_reportExhaustion(c, allocBytes);
 
     LinkedGraphVertex **oldIdx = Lg_index(lg);
     u32 active = LgColl_activeCount(c);
@@ -297,21 +334,47 @@ static bool linkedGraphGrowIndex(LinkedGraph *lg, bytes minCap)
     return true;
 }
 
-static bytes linkedGraphVertexCount(const Graph *self)
+static bytes linkedGraphVertexCount(const GraphData *self)
 {
     if(!self)
         return 0;
 
-    return (bytes) LgColl_activeCount((const Collection*) self);
+    return (bytes) LgColl_activeCount((const CollectionData*) self);
 }
 
-static bytes linkedGraphEdgeCount(const Graph *self)
+static bool lgIsKind(const GraphData *self)
 {
-    if(!LinkedGraph_isLinkedGraph(self))
+    if(!self)
+        return false;
+
+    const GraphOps *ops = lgGraph_ops(self);
+
+    if(!ops)
+        return false;
+
+    return lgOps_kind(ops) == GRAPH_KIND_LINKED;
+}
+
+static bytes linkedGraphEdgeCount(const GraphData *self)
+{
+    if(!lgIsKind(self))
         return 0;
 
-    return Lg_edgeTotal((const LinkedGraph*) self);
+    return Lg_edgeTotal((const LinkedGraphData*) self);
 }
+
+static u32 lgAddVertexBytesRaw(GraphData *self, const_any vertex, bytes vertexBytes);
+static any lgEmplaceVertexRaw(GraphData *self, u32 *outId);
+static any lgVertexRaw(const GraphData *self, u32 id);
+static bool lgSetVertexBytesRaw(GraphData *self, u32 id, const_any vertex, bytes vertexBytes);
+static bool lgAddEdgeBytesRaw(GraphData *self, u32 from, u32 to, const_any edge, bytes edgeBytes);
+static any lgEdgeRaw(const GraphData *self, u32 from, u32 to);
+static bool lgRemoveEdgeRaw(GraphData *self, u32 from, u32 to);
+static bytes lgOutDegreeRaw(const GraphData *self, u32 from);
+static fn lgForEachEdgeRaw(GraphData *self, u32 from, GraphEdgeVisitFn visit, any userdata);
+static List lgNeighborsRaw(const GraphData *self, u32 from);
+static fn lgClearRaw(GraphData *self);
+static fn lgReleaseBackingRaw(GraphData *self);
 
 static const GraphOps *linkedGraphOps()
 {
@@ -323,20 +386,20 @@ static const GraphOps *linkedGraphOps()
     if(!atomic_load_explicit(&s_linkedGraphOpsReady, memory_order_relaxed)) {
         GraphOps_setKind(&s_linkedGraphOps, GRAPH_KIND_LINKED);
         GraphOps_setKindName(&s_linkedGraphOps, "LinkedGraph");
-        GraphOps_setAddVertexBytes(&s_linkedGraphOps, LinkedGraph_addVertexBytes);
-        GraphOps_setEmplaceVertex(&s_linkedGraphOps, LinkedGraph_emplaceVertex);
-        GraphOps_setVertex(&s_linkedGraphOps, LinkedGraph_vertex);
-        GraphOps_setWriteVertexBytes(&s_linkedGraphOps, LinkedGraph_setVertexBytes);
-        GraphOps_setAddEdgeBytes(&s_linkedGraphOps, LinkedGraph_addEdgeBytes);
-        GraphOps_setEdge(&s_linkedGraphOps, LinkedGraph_edge);
-        GraphOps_setRemoveEdge(&s_linkedGraphOps, LinkedGraph_removeEdge);
-        GraphOps_setOutDegree(&s_linkedGraphOps, LinkedGraph_outDegree);
-        GraphOps_setForEachEdge(&s_linkedGraphOps, LinkedGraph_forEachEdge);
-        GraphOps_setNeighbors(&s_linkedGraphOps, LinkedGraph_neighbors);
-        GraphOps_setClear(&s_linkedGraphOps, LinkedGraph_clear);
+        GraphOps_setAddVertexBytes(&s_linkedGraphOps, lgAddVertexBytesRaw);
+        GraphOps_setEmplaceVertex(&s_linkedGraphOps, lgEmplaceVertexRaw);
+        GraphOps_setVertex(&s_linkedGraphOps, lgVertexRaw);
+        GraphOps_setWriteVertexBytes(&s_linkedGraphOps, lgSetVertexBytesRaw);
+        GraphOps_setAddEdgeBytes(&s_linkedGraphOps, lgAddEdgeBytesRaw);
+        GraphOps_setEdge(&s_linkedGraphOps, lgEdgeRaw);
+        GraphOps_setRemoveEdge(&s_linkedGraphOps, lgRemoveEdgeRaw);
+        GraphOps_setOutDegree(&s_linkedGraphOps, lgOutDegreeRaw);
+        GraphOps_setForEachEdge(&s_linkedGraphOps, lgForEachEdgeRaw);
+        GraphOps_setNeighbors(&s_linkedGraphOps, lgNeighborsRaw);
+        GraphOps_setClear(&s_linkedGraphOps, lgClearRaw);
         GraphOps_setVertexCount(&s_linkedGraphOps, linkedGraphVertexCount);
         GraphOps_setEdgeCount(&s_linkedGraphOps, linkedGraphEdgeCount);
-        GraphOps_setDestroy(&s_linkedGraphOps, LinkedGraph_free);
+        GraphOps_setDestroy(&s_linkedGraphOps, lgReleaseBackingRaw);
         atomic_store_explicit(&s_linkedGraphOpsReady, true, memory_order_release);
     }
 
@@ -346,34 +409,34 @@ static const GraphOps *linkedGraphOps()
 }
 
 ;;CONSTRUCTOR
-Graph *LinkedGraph_newLayout(ElementLayout vertexLayout, ElementLayout edgeLayout,
-                             MemoryArena *arena)
+Graph LinkedGraph_newLayout(ElementLayout vertexLayout, ElementLayout edgeLayout,
+                            MemoryArena *arena)
 {
     if(!ElementLayout_isValid(vertexLayout) || !ElementLayout_isValid(edgeLayout)) {
         THROW("LinkedGraph: invalid layout for <%s, %s>",
               ElementLayout_typeName(vertexLayout),
               ElementLayout_typeName(edgeLayout));
 
-        return nullptr;
+        return Graph_zero();
     }
 
     MemoryArena *targetArena = arena ? arena : Re_arena();
 
     if(!targetArena)
-        return nullptr;
+        return Graph_zero();
 
-    LinkedGraph *lg = (LinkedGraph*) Memory_alloc(TYPE_LINKED_GRAPH, targetArena, sizeof(LinkedGraph));
+    LinkedGraphData *lg = (LinkedGraphData*) Memory_alloc(TYPE_LINKED_GRAPH, targetArena, sizeof(LinkedGraphData));
 
     if(!lg)
-        return nullptr;
+        return Graph_zero();
 
-    Graph *base = (Graph*) lg;
+    GraphData *base = lgObj_base(lg);
 
     if(!Graph_initBase(base, TYPE_LINKED_GRAPH, linkedGraphOps(),
                        vertexLayout, edgeLayout, targetArena)) {
         MemoryArena_free(targetArena, lg);
 
-        return nullptr;
+        return Graph_zero();
     }
 
     Lg_setIndex(lg, nullptr);
@@ -383,28 +446,36 @@ Graph *LinkedGraph_newLayout(ElementLayout vertexLayout, ElementLayout edgeLayou
     Lg_setEdgeNodeBytes(lg, sizeof(LinkedGraphEdge) + ElementLayout_stride(edgeLayout));
     Lg_setEdgeTotal(lg, 0);
 
-    return base;
+    Graph out;
+    out.id = TYPE_LINKED_GRAPH;
+    out.pointer = base;
+
+    return out;
 }
 
-bool LinkedGraph_isLinkedGraph(const Graph *self)
+bool LinkedGraph_isLinkedGraph(Graph selfHandle)
 {
-    return Graph_kind(self) == GRAPH_KIND_LINKED;
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return false;
+
+    return lgIsKind(self);
 }
 
-any LinkedGraph_emplaceVertex(Graph *self, u32 *outId)
+static any lgEmplaceVertexRaw(GraphData *self, u32 *outId)
 {
     if(outId)
         *outId = GRAPH_INVALID_VERTEX;
 
-    if(!LinkedGraph_isLinkedGraph(self))
+    if(!lgIsKind(self))
         return nullptr;
 
-    LinkedGraph *lg = (LinkedGraph*) self;
-    Collection *c = (Collection*) self;
+    LinkedGraphData *lg = (LinkedGraphData*) self;
+    CollectionData *c = (CollectionData*) self;
     u32 active = LgColl_activeCount(c);
 
     if(active >= UINT32_MAX - 1u) {
-        (discard) Collection_reportExhaustion(c, 0);
+        (discard) collection_reportExhaustion(c, 0);
 
         return nullptr;
     }
@@ -416,10 +487,10 @@ any LinkedGraph_emplaceVertex(Graph *self, u32 *outId)
 
     bytes vNodeBytes = Lg_vertexNodeBytes(lg);
     LinkedGraphVertex *v = (LinkedGraphVertex*) Memory_alloc(
-        TYPE_LINKED_GRAPH_NODE, Graph_arena(self), vNodeBytes);
+        TYPE_LINKED_GRAPH_NODE, lgGraph_arena(self), vNodeBytes);
 
     if(!v) {
-        (discard) Collection_reportExhaustion(c, vNodeBytes);
+        (discard) collection_reportExhaustion(c, vNodeBytes);
 
         return nullptr;
     }
@@ -431,7 +502,7 @@ any LinkedGraph_emplaceVertex(Graph *self, u32 *outId)
     LgVert_setPad(v);
 
     u8 *payload = lgVertPayload(v);
-    memset(payload, 0, Graph_vertexStride(self));
+    memset(payload, 0, ElementLayout_stride(lgGraph_vertexLayout(self)));
 
     LinkedGraphVertex *oldTail = Lg_tail(lg);
 
@@ -450,13 +521,13 @@ any LinkedGraph_emplaceVertex(Graph *self, u32 *outId)
     return payload;
 }
 
-u32 LinkedGraph_addVertexBytes(Graph *self, const_any vertex, bytes vertexBytes)
+static u32 lgAddVertexBytesRaw(GraphData *self, const_any vertex, bytes vertexBytes)
 {
-    if(!LinkedGraph_isLinkedGraph(self) || !vertex || vertexBytes != Graph_vertexStride(self))
+    if(!lgIsKind(self) || !vertex || vertexBytes != ElementLayout_stride(lgGraph_vertexLayout(self)))
         return GRAPH_INVALID_VERTEX;
 
     u32 id = GRAPH_INVALID_VERTEX;
-    any slot = LinkedGraph_emplaceVertex(self, &id);
+    any slot = lgEmplaceVertexRaw(self, &id);
 
     if(!slot)
         return GRAPH_INVALID_VERTEX;
@@ -467,13 +538,13 @@ u32 LinkedGraph_addVertexBytes(Graph *self, const_any vertex, bytes vertexBytes)
 }
 
 ;;HOTCODE
-any LinkedGraph_vertex(const Graph *self, u32 id)
+static any lgVertexRaw(const GraphData *self, u32 id)
 {
-    if(!LinkedGraph_isLinkedGraph(self))
+    if(!lgIsKind(self))
         return nullptr;
 
-    const LinkedGraph *lg = (const LinkedGraph*) self;
-    const Collection *c = (const Collection*) self;
+    const LinkedGraphData *lg = (const LinkedGraphData*) self;
+    const CollectionData *c = (const CollectionData*) self;
 
     if(id >= LgColl_activeCount(c))
         return nullptr;
@@ -486,12 +557,12 @@ any LinkedGraph_vertex(const Graph *self, u32 id)
     return lgVertPayload(idx[id]);
 }
 
-bool LinkedGraph_setVertexBytes(Graph *self, u32 id, const_any vertex, bytes vertexBytes)
+static bool lgSetVertexBytesRaw(GraphData *self, u32 id, const_any vertex, bytes vertexBytes)
 {
-    if(!LinkedGraph_isLinkedGraph(self) || !vertex || vertexBytes != Graph_vertexStride(self))
+    if(!lgIsKind(self) || !vertex || vertexBytes != ElementLayout_stride(lgGraph_vertexLayout(self)))
         return false;
 
-    any slot = LinkedGraph_vertex(self, id);
+    any slot = lgVertexRaw(self, id);
 
     if(!slot)
         return false;
@@ -501,13 +572,13 @@ bool LinkedGraph_setVertexBytes(Graph *self, u32 id, const_any vertex, bytes ver
     return true;
 }
 
-bool LinkedGraph_addEdgeBytes(Graph *self, u32 from, u32 to, const_any edge, bytes edgeBytes)
+static bool lgAddEdgeBytesRaw(GraphData *self, u32 from, u32 to, const_any edge, bytes edgeBytes)
 {
-    if(!LinkedGraph_isLinkedGraph(self) || !edge || edgeBytes != Graph_edgeStride(self))
+    if(!lgIsKind(self) || !edge || edgeBytes != ElementLayout_stride(lgGraph_edgeLayout(self)))
         return false;
 
-    LinkedGraph *lg = (LinkedGraph*) self;
-    Collection *c = (Collection*) self;
+    LinkedGraphData *lg = (LinkedGraphData*) self;
+    CollectionData *c = (CollectionData*) self;
     u32 active = LgColl_activeCount(c);
 
     if(from >= active || to >= active)
@@ -530,10 +601,10 @@ bool LinkedGraph_addEdgeBytes(Graph *self, u32 from, u32 to, const_any edge, byt
 
     bytes eNodeBytes = Lg_edgeNodeBytes(lg);
     LinkedGraphEdge *node = (LinkedGraphEdge*) Memory_alloc(
-        TYPE_LINKED_GRAPH_NODE, Graph_arena(self), eNodeBytes);
+        TYPE_LINKED_GRAPH_NODE, lgGraph_arena(self), eNodeBytes);
 
     if(!node)
-        return Collection_reportExhaustion(c, eNodeBytes);
+        return collection_reportExhaustion(c, eNodeBytes);
 
     LgEdge_setNext(node, nullptr);
     LgEdge_setTo(node, to);
@@ -552,13 +623,13 @@ bool LinkedGraph_addEdgeBytes(Graph *self, u32 from, u32 to, const_any edge, byt
 }
 
 ;;HOTCODE
-any LinkedGraph_edge(const Graph *self, u32 from, u32 to)
+static any lgEdgeRaw(const GraphData *self, u32 from, u32 to)
 {
-    if(!LinkedGraph_isLinkedGraph(self))
+    if(!lgIsKind(self))
         return nullptr;
 
-    const LinkedGraph *lg = (const LinkedGraph*) self;
-    const Collection *c = (const Collection*) self;
+    const LinkedGraphData *lg = (const LinkedGraphData*) self;
+    const CollectionData *c = (const CollectionData*) self;
     u32 active = LgColl_activeCount(c);
 
     if(from >= active || to >= active)
@@ -577,13 +648,13 @@ any LinkedGraph_edge(const Graph *self, u32 from, u32 to)
     return nullptr;
 }
 
-bool LinkedGraph_removeEdge(Graph *self, u32 from, u32 to)
+static bool lgRemoveEdgeRaw(GraphData *self, u32 from, u32 to)
 {
-    if(!LinkedGraph_isLinkedGraph(self))
+    if(!lgIsKind(self))
         return false;
 
-    LinkedGraph *lg = (LinkedGraph*) self;
-    Collection *c = (Collection*) self;
+    LinkedGraphData *lg = (LinkedGraphData*) self;
+    CollectionData *c = (CollectionData*) self;
     u32 active = LgColl_activeCount(c);
 
     if(from >= active || to >= active)
@@ -608,7 +679,7 @@ bool LinkedGraph_removeEdge(Graph *self, u32 from, u32 to)
             if(Lg_edgeTotal(lg) > 0)
                 Lg_setEdgeTotal(lg, Lg_edgeTotal(lg) - 1u);
 
-            MemoryArena_free(Graph_arena(self), cur);
+            MemoryArena_free(lgGraph_arena(self), cur);
 
             return true;
         }
@@ -620,13 +691,13 @@ bool LinkedGraph_removeEdge(Graph *self, u32 from, u32 to)
     return false;
 }
 
-bytes LinkedGraph_outDegree(const Graph *self, u32 from)
+static bytes lgOutDegreeRaw(const GraphData *self, u32 from)
 {
-    if(!LinkedGraph_isLinkedGraph(self))
+    if(!lgIsKind(self))
         return 0;
 
-    const LinkedGraph *lg = (const LinkedGraph*) self;
-    const Collection *c = (const Collection*) self;
+    const LinkedGraphData *lg = (const LinkedGraphData*) self;
+    const CollectionData *c = (const CollectionData*) self;
 
     if(from >= LgColl_activeCount(c))
         return 0;
@@ -634,13 +705,13 @@ bytes LinkedGraph_outDegree(const Graph *self, u32 from)
     return (bytes) LgVert_outDegree(Lg_index(lg)[from]);
 }
 
-fn LinkedGraph_forEachEdge(Graph *self, u32 from, GraphEdgeVisitFn visit, any userdata)
+static fn lgForEachEdgeRaw(GraphData *self, u32 from, GraphEdgeVisitFn visit, any userdata)
 {
-    if(!LinkedGraph_isLinkedGraph(self) || !visit)
+    if(!lgIsKind(self) || !visit)
         return;
 
-    LinkedGraph *lg = (LinkedGraph*) self;
-    Collection *c = (Collection*) self;
+    LinkedGraphData *lg = (LinkedGraphData*) self;
+    CollectionData *c = (CollectionData*) self;
 
     if(from >= LgColl_activeCount(c))
         return;
@@ -657,23 +728,23 @@ fn LinkedGraph_forEachEdge(Graph *self, u32 from, GraphEdgeVisitFn visit, any us
     }
 }
 
-List *LinkedGraph_neighbors(const Graph *self, u32 from)
+static List lgNeighborsRaw(const GraphData *self, u32 from)
 {
-    if(!LinkedGraph_isLinkedGraph(self))
-        return nullptr;
+    if(!lgIsKind(self))
+        return List_zero();
 
-    const LinkedGraph *lg = (const LinkedGraph*) self;
-    const Collection *c = (const Collection*) self;
+    const LinkedGraphData *lg = (const LinkedGraphData*) self;
+    const CollectionData *c = (const CollectionData*) self;
 
     if(from >= LgColl_activeCount(c))
-        return nullptr;
+        return List_zero();
 
     LinkedGraphVertex *src = Lg_index(lg)[from];
     u32 deg = LgVert_outDegree(src);
-    List *out = ArrayList_newLayout(ElementLayout_of(u32), deg < 4u ? 4u : deg, Graph_arena(self));
+    List out = ArrayList_newLayout(ElementLayout_of(u32), deg < 4u ? 4u : deg, lgGraph_arena(self));
 
-    if(!out)
-        return nullptr;
+    if(!out.pointer)
+        return List_zero();
 
     LinkedGraphEdge *cur = LgVert_edges(src);
 
@@ -683,7 +754,7 @@ List *LinkedGraph_neighbors(const Graph *self, u32 from)
         if(!List_addBytes(out, &to, sizeof(u32))) {
             List_free(out);
 
-            return nullptr;
+            return List_zero();
         }
 
         cur = LgEdge_next(cur);
@@ -692,14 +763,14 @@ List *LinkedGraph_neighbors(const Graph *self, u32 from)
     return out;
 }
 
-fn LinkedGraph_clear(Graph *self)
+static fn lgClearRaw(GraphData *self)
 {
-    if(!LinkedGraph_isLinkedGraph(self))
+    if(!lgIsKind(self))
         return;
 
-    LinkedGraph *lg = (LinkedGraph*) self;
-    Collection *c = (Collection*) self;
-    MemoryArena *arena = Graph_arena(self);
+    LinkedGraphData *lg = (LinkedGraphData*) self;
+    CollectionData *c = (CollectionData*) self;
+    MemoryArena *arena = lgGraph_arena(self);
     LinkedGraphVertex *v = Lg_head(lg);
 
     while(v) {
@@ -722,15 +793,14 @@ fn LinkedGraph_clear(Graph *self)
     Lg_setEdgeTotal(lg, 0);
 }
 
-;;DECONSTRUCT
-fn LinkedGraph_free(Graph *self)
+static fn lgReleaseBackingRaw(GraphData *self)
 {
-    if(!LinkedGraph_isLinkedGraph(self))
+    if(!lgIsKind(self))
         return;
 
-    LinkedGraph *lg = (LinkedGraph*) self;
-    MemoryArena *arena = Graph_arena(self);
-    LinkedGraph_clear(self);
+    LinkedGraphData *lg = (LinkedGraphData*) self;
+    MemoryArena *arena = lgGraph_arena(self);
+    lgClearRaw(self);
 
     LinkedGraphVertex **idx = Lg_index(lg);
 
@@ -738,6 +808,108 @@ fn LinkedGraph_free(Graph *self)
         MemoryArena_free(arena, idx);
         Lg_setIndex(lg, nullptr);
     }
+}
 
-    MemoryArena_free(arena, self);
+u32 LinkedGraph_addVertexBytes(Graph selfHandle, const_any vertex, bytes vertexBytes)
+{
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return GRAPH_INVALID_VERTEX;
+
+    return lgAddVertexBytesRaw(self, vertex, vertexBytes);
+}
+
+any LinkedGraph_emplaceVertex(Graph selfHandle, u32 *outId)
+{
+    if(outId)
+        *outId = GRAPH_INVALID_VERTEX;
+
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return nullptr;
+
+    return lgEmplaceVertexRaw(self, outId);
+}
+
+;;HOTCODE
+any LinkedGraph_vertex(Graph selfHandle, u32 id)
+{
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return nullptr;
+
+    return lgVertexRaw(self, id);
+}
+
+bool LinkedGraph_setVertexBytes(Graph selfHandle, u32 id, const_any vertex, bytes vertexBytes)
+{
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return false;
+
+    return lgSetVertexBytesRaw(self, id, vertex, vertexBytes);
+}
+
+bool LinkedGraph_addEdgeBytes(Graph selfHandle, u32 from, u32 to, const_any edge, bytes edgeBytes)
+{
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return false;
+
+    return lgAddEdgeBytesRaw(self, from, to, edge, edgeBytes);
+}
+
+;;HOTCODE
+any LinkedGraph_edge(Graph selfHandle, u32 from, u32 to)
+{
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return nullptr;
+
+    return lgEdgeRaw(self, from, to);
+}
+
+bool LinkedGraph_removeEdge(Graph selfHandle, u32 from, u32 to)
+{
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return false;
+
+    return lgRemoveEdgeRaw(self, from, to);
+}
+
+bytes LinkedGraph_outDegree(Graph selfHandle, u32 from)
+{
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return 0;
+
+    return lgOutDegreeRaw(self, from);
+}
+
+fn LinkedGraph_forEachEdge(Graph selfHandle, u32 from, GraphEdgeVisitFn visit, any userdata)
+{
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return;
+
+    lgForEachEdgeRaw(self, from, visit, userdata);
+}
+
+List LinkedGraph_neighbors(Graph selfHandle, u32 from)
+{
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return List_zero();
+
+    return lgNeighborsRaw(self, from);
+}
+
+fn LinkedGraph_clear(Graph selfHandle)
+{
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return;
+
+    lgClearRaw(self);
 }

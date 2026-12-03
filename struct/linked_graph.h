@@ -72,36 +72,36 @@ _Static_assert(sizeof(LinkedGraphVertex) == 32u, "LinkedGraphVertex header must 
  * bytes edgeTotal            - total active directed edges
  */
 ;;CLASSNAME("LinkedGraph")
-typedef struct LinkedGraph {
-    Graph base;
+CLASS(LinkedGraph) {
+    GraphData base;
     LinkedGraphVertex **index;
     LinkedGraphVertex *head;
     LinkedGraphVertex *tail;
     bytes vertexNodeBytes;
     bytes edgeNodeBytes;
     bytes edgeTotal;
-} LinkedGraph;
+};
 
-Graph *LinkedGraph_newLayout(ElementLayout vertexLayout, ElementLayout edgeLayout,
-                             MemoryArena *arena);
+Graph LinkedGraph_newLayout(ElementLayout vertexLayout, ElementLayout edgeLayout,
+                            MemoryArena *arena);
 
 #define LinkedGraph_ctor_1(V)          LinkedGraph_newLayout(ElementLayout_of(V), ElementLayout_of(f32), Re_arena())
 #define LinkedGraph_ctor_2(V, E)       LinkedGraph_newLayout(ElementLayout_of(V), ElementLayout_of(E), Re_arena())
 #define LinkedGraph_ctor_3(V, E, arena) LinkedGraph_newLayout(ElementLayout_of(V), ElementLayout_of(E), (arena))
 #define LinkedGraph(...)               CONSTRUCTOR_DISPATCH(LinkedGraph_ctor, __VA_ARGS__)
 
-bool LinkedGraph_isLinkedGraph(const Graph *self);
-u32 LinkedGraph_addVertexBytes(Graph *self, const_any vertex, bytes vertexBytes);
-any LinkedGraph_emplaceVertex(Graph *self, u32 *outId);
-any LinkedGraph_vertex(const Graph *self, u32 id);
-bool LinkedGraph_setVertexBytes(Graph *self, u32 id, const_any vertex, bytes vertexBytes);
-bool LinkedGraph_addEdgeBytes(Graph *self, u32 from, u32 to, const_any edge, bytes edgeBytes);
-any LinkedGraph_edge(const Graph *self, u32 from, u32 to);
-bool LinkedGraph_removeEdge(Graph *self, u32 from, u32 to);
-bytes LinkedGraph_outDegree(const Graph *self, u32 from);
-fn LinkedGraph_forEachEdge(Graph *self, u32 from, GraphEdgeVisitFn visit, any userdata);
-List *LinkedGraph_neighbors(const Graph *self, u32 from);
-fn LinkedGraph_clear(Graph *self);
-fn LinkedGraph_free(Graph *self);
+bool LinkedGraph_isLinkedGraph(Graph self);
+u32 LinkedGraph_addVertexBytes(Graph self, const_any vertex, bytes vertexBytes);
+any LinkedGraph_emplaceVertex(Graph self, u32 *outId);
+any LinkedGraph_vertex(Graph self, u32 id);
+bool LinkedGraph_setVertexBytes(Graph self, u32 id, const_any vertex, bytes vertexBytes);
+bool LinkedGraph_addEdgeBytes(Graph self, u32 from, u32 to, const_any edge, bytes edgeBytes);
+any LinkedGraph_edge(Graph self, u32 from, u32 to);
+bool LinkedGraph_removeEdge(Graph self, u32 from, u32 to);
+bytes LinkedGraph_outDegree(Graph self, u32 from);
+fn LinkedGraph_forEachEdge(Graph self, u32 from, GraphEdgeVisitFn visit, any userdata);
+List LinkedGraph_neighbors(Graph self, u32 from);
+fn LinkedGraph_clear(Graph self);
+#define LinkedGraph_free(obj) Graph_free(obj)
 
 #endif

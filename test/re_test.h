@@ -111,13 +111,13 @@ typedef struct ChainProbe {
 /**
  * Worker thread argument for concurrent list insertion tests.
  *
- * List *list            - target list under test
+ * List list             - target list under test
  * pthread_mutex_t *lock - external mutex guarding list writes
  * u32 base              - starting element value for this worker
  * u32 count             - number of elements to insert
  */
 typedef struct AddArg {
-    List *list;
+    List list;
     pthread_mutex_t *lock;
     u32 base;
     u32 count;

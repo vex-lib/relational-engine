@@ -31,12 +31,12 @@
 /**
  * bool active                          - runtime-active flag
  * u32 count                            - live entries
- * ChunkedList *buckets[VARIABLE_MINI_BUCKETS] - first-utf8  to  lazily minted slot list
+ * ChunkedList buckets[VARIABLE_MINI_BUCKETS] - first-utf8  to  lazily minted slot list
  */
 typedef struct VariableMiniMap {
     bool active;
     u32 count;
-    ChunkedList *buckets[VARIABLE_MINI_BUCKETS];
+    ChunkedList buckets[VARIABLE_MINI_BUCKETS];
 } VariableMiniMap;
 
 bool VariableMiniMap_init(VariableMiniMap *map);

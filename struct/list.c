@@ -9,9 +9,9 @@
  * ============================================================================
  * Polymorphic List interface and ElementLayout descriptor owned by Relational
  * Engine (lifetime tier). Concrete implementations (ArrayList, LinkedList,
- * ChunkedList) embed List at offset zero, populate a static ListOps vtable, and
- * carry their owning MemoryArena plus ElementLayout (stride, alignment, type
- * hash, type name). Hot reads and mutations dispatch cleanly through the
+ * ChunkedList) embed ListData at offset zero, populate a static ListOps vtable,
+ * and carry their owning MemoryArena plus ElementLayout (stride, alignment,
+ * type hash, type name). Hot reads and mutations dispatch cleanly through the
  * vtable without global registries or numeric element-class IDs; cold paths
  * validate alignment against the 32-byte payload floor and provide toString /
  * toStringStruct diagnostics.
@@ -23,21 +23,19 @@
  * ============================================================================
  * CLASS: List (struct/list.c)
  * ============================================================================
- * Polymorphic List interface over Collection + ListOps vtable + ElementLayout.
+ * 16-byte generational handle { u64 id; ListData *pointer; } over
+ * CollectionData + ListOps vtable + ElementLayout.
  *
  * --FIELDS-------------------------------
- * public   Collection     collection       embedded Collection header, 1:1
+ * public   CollectionData base             embedded CollectionData header, 1:1
  * public   const ListOps *ops              borrows ListOps vtable, 1:1
  * public   MemoryArena   *arena            borrows MemoryArena, 1:1
  * public   ElementLayout  layout           element stride, align, hash, name
  *
  * --CONSTRUCTORS-------------------------
- * public   ElementLayout_make(...)         builds layout from stride/align/name
- * public   List_initBase(...)              initializes embedded List base header
+ * public   List_initBase(...)              initializes embedded ListData base
  *
  * --FUNCTIONS----------------------------
- * public   ElementLayout_isValid(...)      validates stride and 32B align floor
- * public   ElementLayout_equals(...)       compares two layouts for equality
  * public   List_get(...)                   polymorphic slot pointer read
  * public   List_copyOut(...)               stride-checked copy out into dest
  * public   List_first(...)                 pointer to element 0
@@ -52,7 +50,7 @@
  * public   List_remove(...)                removes element at index
  * public   List_clear(...)                 clears all active elements
  * public   List_reserve(...)               ensures minimum element capacity
- * public   List_free(...)                  dispatches concrete destructor
+ * public   List_releaseBacking(...)        releases backing storage via vtable
  * public   List_compare(...)               element-wise equality across any Lists
  * public   List_indexOfBytes(...)          linear byte search for first match
  * public   List_containsBytes(...)         boolean containment check
@@ -61,14 +59,8 @@
  * public   List_toString(...)              cold value projection
  * public   List_toStringStruct(...)        cold structure projection
  * private  formatWrite(...)                bounded snprintf helper with truncation
- * private  isPowerOfTwo(...)               checks power-of-two alignment
- * private  naturalAlignment(...)           computes fallback alignment for stride
  *
  * --GETTERS------------------------------
- * public   ElementLayout_stride(...)       element byte width
- * public   ElementLayout_alignment(...)    element alignment in bytes
- * public   ElementLayout_typeHash(...)     FNV-1a layout fingerprint
- * public   ElementLayout_typeName(...)     type spelling string
  * public   List_count(...)                 active element count
  * public   List_size(...)                  alias for List_count
  * public   List_length(...)                alias for List_count
@@ -84,19 +76,6 @@
  * public   List_ops(...)                   borrowed ListOps vtable
  * public   List_layout(...)                ElementLayout by value
  * public   List_exhaustionCount(...)       refused-grow count since creation
- * private  ListOps_kind(...)               reads vtable kind
- * private  ListOps_kindName(...)           reads vtable kindName
- * private  ListOps_get(...)                reads vtable get callback
- * private  ListOps_writeBytes(...)         reads vtable setBytes callback
- * private  ListOps_emplace(...)            reads vtable emplace callback
- * private  ListOps_addBytes(...)           reads vtable addBytes callback
- * private  ListOps_insertBytes(...)        reads vtable insertBytes callback
- * private  ListOps_removeAt(...)           reads vtable removeAt callback
- * private  ListOps_clear(...)              reads vtable clear callback
- * private  ListOps_reserve(...)            reads vtable reserve callback
- * private  ListOps_count(...)              reads vtable count callback
- * private  ListOps_capacity(...)           reads vtable capacity callback
- * private  ListOps_destroy(...)            reads vtable destroy callback
  *
  * --SETTERS------------------------------
  * public   ListOps_setKind(...)            sets vtable kind
@@ -112,22 +91,6 @@
  * public   ListOps_setCount(...)           sets vtable count callback
  * public   ListOps_setCapacity(...)        sets vtable capacity callback
  * public   ListOps_setDestroy(...)         sets vtable destroy callback
- * private  ElementLayout_setStride(...)    sets layout stride
- * private  ElementLayout_setAlignment(...) sets layout alignment
- * private  ElementLayout_setTypeHash(...)  sets layout typeHash
- * private  ElementLayout_setTypeName(...)  sets layout typeName
- * private  List_setOps(...)                binds vtable pointer
- * private  List_setArena(...)              binds arena pointer
- * private  List_setLayout(...)             binds element layout
- * private  ListColl_setTypeId(...)         initializes embedded Collection.typeId
- * private  ListColl_setActiveCount(...)    initializes embedded Collection.activeCount
- * private  ListColl_setElementClass(...)   initializes embedded Collection.elementClass
- * private  ListColl_setStride(...)         initializes embedded Collection.stride
- * private  ListColl_setCapacity(...)       initializes embedded Collection.capacity
- * private  ListColl_setHead(...)           initializes embedded Collection.head
- * private  ListColl_setData(...)           initializes embedded Collection.data
- * private  ListColl_setExhaustionCount(...)    zeros exhaustion counter
- * private  ListColl_setExhaustionReported(...) zeros exhaustion report flag
  * ============================================================================
  */
 
@@ -366,106 +329,133 @@ fn ListOps_setDestroy(ListOps *ops, ListDestroyFn fnPtr)
 }
 
 ;;SETTER
-static inline fn List_setOps(List *self, const ListOps *ops)
+static inline fn list_setOps(ListData *self, const ListOps *ops)
 {
     (*self).ops = ops;
 }
 
 ;;SETTER
-static inline fn List_setArena(List *self, MemoryArena *arena)
+static inline fn list_setArena(ListData *self, MemoryArena *arena)
 {
     (*self).arena = arena;
 }
 
 ;;SETTER
-static inline fn List_setLayout(List *self, ElementLayout layout)
+static inline fn list_setLayout(ListData *self, ElementLayout layout)
 {
     (*self).layout = layout;
 }
 
 ;;SETTER
-static inline fn ListColl_setTypeId(Collection *c, u64 typeId)
+static inline fn listColl_setTypeId(CollectionData *c, u64 typeId)
 {
     (*c).typeId = typeId;
 }
 
 ;;SETTER
-static inline fn ListColl_setActiveCount(Collection *c, u32 count)
+static inline fn listColl_setActiveCount(CollectionData *c, u32 count)
 {
     (*c).activeCount = count;
 }
 
 ;;SETTER
-static inline fn ListColl_setElementClass(Collection *c, u32 cls)
+static inline fn listColl_setElementClass(CollectionData *c, u32 cls)
 {
     (*c).elementClass = cls;
 }
 
 ;;SETTER
-static inline fn ListColl_setStride(Collection *c, u32 stride)
+static inline fn listColl_setStride(CollectionData *c, u32 stride)
 {
     (*c).stride = stride;
 }
 
 ;;SETTER
-static inline fn ListColl_setCapacity(Collection *c, u32 cap)
+static inline fn listColl_setCapacity(CollectionData *c, u32 cap)
 {
     (*c).capacity = cap;
 }
 
 ;;SETTER
-static inline fn ListColl_setHead(Collection *c, u32 head)
+static inline fn listColl_setHead(CollectionData *c, u32 head)
 {
     (*c).head = head;
 }
 
 ;;SETTER
-static inline fn ListColl_setData(Collection *c, u8 *data)
+static inline fn listColl_setData(CollectionData *c, u8 *data)
 {
     (*c).data = data;
 }
 
 ;;SETTER
-static inline fn ListColl_setExhaustionCount(Collection *c, u64 count)
+static inline fn listColl_setExhaustionCount(CollectionData *c, u64 count)
 {
     (*c).exhaustionCount = count;
 }
 
 ;;SETTER
-static inline fn ListColl_setExhaustionReported(Collection *c, bool rep)
+static inline fn listColl_setExhaustionReported(CollectionData *c, bool rep)
 {
     (*c).exhaustionReported = rep;
 }
 
 ;;GETTER
-const ListOps *List_ops(const List *self)
+static inline CollectionData *listData_base(ListData *x)
 {
-    if(!self)
-        return nullptr;
-
-    return (*self).ops;
+    return &(*x).base;
 }
 
 ;;GETTER
-MemoryArena *List_arena(const List *self)
+static inline const ListOps *listData_ops(const ListData *x)
 {
-    if(!self)
-        return nullptr;
-
-    return (*self).arena;
+    return (*x).ops;
 }
 
 ;;GETTER
-ElementLayout List_layout(const List *self)
+static inline MemoryArena *listData_arena(const ListData *x)
 {
-    if(!self)
+    return (*x).arena;
+}
+
+;;GETTER
+static inline ElementLayout listData_layout(const ListData *x)
+{
+    return (*x).layout;
+}
+
+;;GETTER
+const ListOps *List_ops(List self)
+{
+    ListData *x = self.pointer;
+    if(!x || x == FREED)
+        return nullptr;
+
+    return listData_ops(x);
+}
+
+;;GETTER
+MemoryArena *List_arena(List self)
+{
+    ListData *x = self.pointer;
+    if(!x || x == FREED)
+        return nullptr;
+
+    return listData_arena(x);
+}
+
+;;GETTER
+ElementLayout List_layout(List self)
+{
+    ListData *x = self.pointer;
+    if(!x || x == FREED)
         return ElementLayout_make(0, 0, nullptr);
 
-    return (*self).layout;
+    return listData_layout(x);
 }
 
 ;;CONSTRUCTOR
-bool List_initBase(List *self, u64 typeId, const ListOps *ops, ElementLayout layout, MemoryArena *arena)
+bool List_initBase(ListData *self, u64 typeId, const ListOps *ops, ElementLayout layout, MemoryArena *arena)
 {
     if(!self || !ops)
         return false;
@@ -495,31 +485,32 @@ bool List_initBase(List *self, u64 typeId, const ListOps *ops, ElementLayout lay
     if(!resolvedArena)
         return false;
 
-    Collection *c = (Collection*) self;
-    ListColl_setTypeId(c, typeId);
-    ListColl_setActiveCount(c, 0);
-    ListColl_setElementClass(c, 0);
-    ListColl_setStride(c, (u32) stride);
-    ListColl_setCapacity(c, 0);
-    ListColl_setHead(c, 0);
-    ListColl_setData(c, nullptr);
-    ListColl_setExhaustionCount(c, 0);
-    ListColl_setExhaustionReported(c, false);
+    CollectionData *c = listData_base(self);
+    listColl_setTypeId(c, typeId);
+    listColl_setActiveCount(c, 0);
+    listColl_setElementClass(c, 0);
+    listColl_setStride(c, (u32) stride);
+    listColl_setCapacity(c, 0);
+    listColl_setHead(c, 0);
+    listColl_setData(c, nullptr);
+    listColl_setExhaustionCount(c, 0);
+    listColl_setExhaustionReported(c, false);
 
-    List_setOps(self, ops);
-    List_setArena(self, resolvedArena);
-    List_setLayout(self, layout);
+    list_setOps(self, ops);
+    list_setArena(self, resolvedArena);
+    list_setLayout(self, layout);
 
     return true;
 }
 
 ;;HOTCODE
-any List_get(const List *self, bytes index)
+any List_get(List self, bytes index)
 {
-    if(!self)
+    ListData *x = self.pointer;
+    if(!x || x == FREED)
         return nullptr;
 
-    const ListOps *ops = List_ops(self);
+    const ListOps *ops = listData_ops(x);
 
     if(!ops)
         return nullptr;
@@ -529,21 +520,22 @@ any List_get(const List *self, bytes index)
     if(!getFn)
         return nullptr;
 
-    return getFn(self, index);
+    return getFn(x, index);
 }
 
-bool List_copyOut(const List *self, bytes index, any dest, bytes elemBytes, string typeName)
+bool List_copyOut(List self, bytes index, any dest, bytes elemBytes, string typeName)
 {
-    if(!self || !dest)
+    ListData *x = self.pointer;
+    if(!x || x == FREED || !dest)
         return false;
 
-    bytes stride = List_stride(self);
+    bytes stride = ElementLayout_stride(listData_layout(x));
 
     if(elemBytes != stride) {
         THROW("List_getAs: size mismatch for '%s' (%zu bytes) on list of '%s' (%zu bytes)",
               typeName ? typeName : "unknown",
               elemBytes,
-              List_typeName(self),
+              ElementLayout_typeName(listData_layout(x)),
               stride);
 
         return false;
@@ -560,9 +552,10 @@ bool List_copyOut(const List *self, bytes index, any dest, bytes elemBytes, stri
 }
 
 ;;HOTCODE
-any List_first(const List *self)
+any List_first(List self)
 {
-    if(!self)
+    ListData *x = self.pointer;
+    if(!x || x == FREED)
         return nullptr;
 
     if(List_count(self) == 0)
@@ -572,9 +565,10 @@ any List_first(const List *self)
 }
 
 ;;HOTCODE
-any List_last(const List *self)
+any List_last(List self)
 {
-    if(!self)
+    ListData *x = self.pointer;
+    if(!x || x == FREED)
         return nullptr;
 
     bytes count = List_count(self);
@@ -585,12 +579,13 @@ any List_last(const List *self)
     return List_get(self, count - 1u);
 }
 
-any List_emplace(List *self)
+any List_emplace(List self)
 {
-    if(!self)
+    ListData *x = self.pointer;
+    if(!x || x == FREED)
         return nullptr;
 
-    const ListOps *ops = List_ops(self);
+    const ListOps *ops = listData_ops(x);
 
     if(!ops)
         return nullptr;
@@ -600,26 +595,27 @@ any List_emplace(List *self)
     if(!emplaceFn)
         return nullptr;
 
-    return emplaceFn(self);
+    return emplaceFn(x);
 }
 
-bool List_addBytes(List *self, const_any src, bytes elemBytes)
+bool List_addBytes(List self, const_any src, bytes elemBytes)
 {
-    if(!self || !src)
+    ListData *x = self.pointer;
+    if(!x || x == FREED || !src)
         return false;
 
-    bytes stride = List_stride(self);
+    bytes stride = ElementLayout_stride(listData_layout(x));
 
     if(elemBytes != stride) {
         THROW("List_add: value width %zu does not match list '%s' stride %zu",
               elemBytes,
-              List_typeName(self),
+              ElementLayout_typeName(listData_layout(x)),
               stride);
 
         return false;
     }
 
-    const ListOps *ops = List_ops(self);
+    const ListOps *ops = listData_ops(x);
 
     if(!ops)
         return false;
@@ -629,34 +625,36 @@ bool List_addBytes(List *self, const_any src, bytes elemBytes)
     if(!addFn)
         return false;
 
-    return addFn(self, src, elemBytes);
+    return addFn(x, src, elemBytes);
 }
 
-bool List_addPtr(List *self, const_any src)
+bool List_addPtr(List self, const_any src)
 {
-    if(!self || !src)
+    ListData *x = self.pointer;
+    if(!x || x == FREED || !src)
         return false;
 
-    return List_addBytes(self, src, List_stride(self));
+    return List_addBytes(self, src, ElementLayout_stride(listData_layout(x)));
 }
 
-bool List_setBytes(List *self, bytes index, const_any src, bytes elemBytes)
+bool List_setBytes(List self, bytes index, const_any src, bytes elemBytes)
 {
-    if(!self || !src)
+    ListData *x = self.pointer;
+    if(!x || x == FREED || !src)
         return false;
 
-    bytes stride = List_stride(self);
+    bytes stride = ElementLayout_stride(listData_layout(x));
 
     if(elemBytes != stride) {
         THROW("List_set: value width %zu does not match list '%s' stride %zu",
               elemBytes,
-              List_typeName(self),
+              ElementLayout_typeName(listData_layout(x)),
               stride);
 
         return false;
     }
 
-    const ListOps *ops = List_ops(self);
+    const ListOps *ops = listData_ops(x);
 
     if(!ops)
         return false;
@@ -666,34 +664,36 @@ bool List_setBytes(List *self, bytes index, const_any src, bytes elemBytes)
     if(!setFn)
         return false;
 
-    return setFn(self, index, src, elemBytes);
+    return setFn(x, index, src, elemBytes);
 }
 
-bool List_setPtr(List *self, bytes index, const_any src)
+bool List_setPtr(List self, bytes index, const_any src)
 {
-    if(!self || !src)
+    ListData *x = self.pointer;
+    if(!x || x == FREED || !src)
         return false;
 
-    return List_setBytes(self, index, src, List_stride(self));
+    return List_setBytes(self, index, src, ElementLayout_stride(listData_layout(x)));
 }
 
-bool List_insertBytes(List *self, bytes index, const_any src, bytes elemBytes)
+bool List_insertBytes(List self, bytes index, const_any src, bytes elemBytes)
 {
-    if(!self || !src)
+    ListData *x = self.pointer;
+    if(!x || x == FREED || !src)
         return false;
 
-    bytes stride = List_stride(self);
+    bytes stride = ElementLayout_stride(listData_layout(x));
 
     if(elemBytes != stride) {
         THROW("List_insert: value width %zu does not match list '%s' stride %zu",
               elemBytes,
-              List_typeName(self),
+              ElementLayout_typeName(listData_layout(x)),
               stride);
 
         return false;
     }
 
-    const ListOps *ops = List_ops(self);
+    const ListOps *ops = listData_ops(x);
 
     if(!ops)
         return false;
@@ -703,23 +703,25 @@ bool List_insertBytes(List *self, bytes index, const_any src, bytes elemBytes)
     if(!insertFn)
         return false;
 
-    return insertFn(self, index, src, elemBytes);
+    return insertFn(x, index, src, elemBytes);
 }
 
-bool List_insertPtr(List *self, bytes index, const_any src)
+bool List_insertPtr(List self, bytes index, const_any src)
 {
-    if(!self || !src)
+    ListData *x = self.pointer;
+    if(!x || x == FREED || !src)
         return false;
 
-    return List_insertBytes(self, index, src, List_stride(self));
+    return List_insertBytes(self, index, src, ElementLayout_stride(listData_layout(x)));
 }
 
-bool List_remove(List *self, bytes index)
+bool List_remove(List self, bytes index)
 {
-    if(!self)
+    ListData *x = self.pointer;
+    if(!x || x == FREED)
         return false;
 
-    const ListOps *ops = List_ops(self);
+    const ListOps *ops = listData_ops(x);
 
     if(!ops)
         return false;
@@ -729,15 +731,16 @@ bool List_remove(List *self, bytes index)
     if(!removeFn)
         return false;
 
-    return removeFn(self, index);
+    return removeFn(x, index);
 }
 
-fn List_clear(List *self)
+fn List_clear(List self)
 {
-    if(!self)
+    ListData *x = self.pointer;
+    if(!x || x == FREED)
         return;
 
-    const ListOps *ops = List_ops(self);
+    const ListOps *ops = listData_ops(x);
 
     if(!ops)
         return;
@@ -747,15 +750,16 @@ fn List_clear(List *self)
     if(!clearFn)
         return;
 
-    clearFn(self);
+    clearFn(x);
 }
 
-bool List_reserve(List *self, bytes minCapacity)
+bool List_reserve(List self, bytes minCapacity)
 {
-    if(!self)
+    ListData *x = self.pointer;
+    if(!x || x == FREED)
         return false;
 
-    const ListOps *ops = List_ops(self);
+    const ListOps *ops = listData_ops(x);
 
     if(!ops)
         return false;
@@ -765,16 +769,17 @@ bool List_reserve(List *self, bytes minCapacity)
     if(!reserveFn)
         return false;
 
-    return reserveFn(self, minCapacity);
+    return reserveFn(x, minCapacity);
 }
 
 ;;DECONSTRUCT
-fn List_free(List *self)
+fn List_releaseBacking(List self)
 {
-    if(!self)
+    ListData *x = self.pointer;
+    if(!x || x == FREED)
         return;
 
-    const ListOps *ops = List_ops(self);
+    const ListOps *ops = listData_ops(x);
 
     if(!ops)
         return;
@@ -784,15 +789,17 @@ fn List_free(List *self)
     if(!destroyFn)
         return;
 
-    destroyFn(self);
+    destroyFn(x);
 }
 
-bool List_compare(const List *a, const List *b)
+bool List_compare(List a, List b)
 {
-    if(a == b)
+    if(a.pointer == b.pointer)
         return true;
 
-    if(!a || !b)
+    ListData *da = a.pointer;
+    ListData *db = b.pointer;
+    if(!da || da == FREED || !db || db == FREED)
         return false;
 
     bytes countA = List_count(a);
@@ -819,12 +826,13 @@ bool List_compare(const List *a, const List *b)
     return true;
 }
 
-i64 List_indexOfBytes(const List *self, const_any needle, bytes elemBytes)
+i64 List_indexOfBytes(List self, const_any needle, bytes elemBytes)
 {
-    if(!self || !needle)
+    ListData *x = self.pointer;
+    if(!x || x == FREED || !needle)
         return -1;
 
-    bytes stride = List_stride(self);
+    bytes stride = ElementLayout_stride(listData_layout(x));
 
     if(elemBytes != stride)
         return -1;
@@ -841,14 +849,15 @@ i64 List_indexOfBytes(const List *self, const_any needle, bytes elemBytes)
     return -1;
 }
 
-bool List_containsBytes(const List *self, const_any needle, bytes elemBytes)
+bool List_containsBytes(List self, const_any needle, bytes elemBytes)
 {
     return List_indexOfBytes(self, needle, elemBytes) >= 0;
 }
 
-fn List_forEach(List *self, ListVisitFn visit, any userdata)
+fn List_forEach(List self, ListVisitFn visit, any userdata)
 {
-    if(!self || !visit)
+    ListData *x = self.pointer;
+    if(!x || x == FREED || !visit)
         return;
 
     bytes count = List_count(self);
@@ -861,21 +870,23 @@ fn List_forEach(List *self, ListVisitFn visit, any userdata)
     }
 }
 
-bool List_matchesLayout(const List *self, ElementLayout layout)
+bool List_matchesLayout(List self, ElementLayout layout)
 {
-    if(!self)
+    ListData *x = self.pointer;
+    if(!x || x == FREED)
         return false;
 
-    return ElementLayout_equals(List_layout(self), layout);
+    return ElementLayout_equals(listData_layout(x), layout);
 }
 
 ;;HOTCODE
-bytes List_count(const List *self)
+bytes List_count(List self)
 {
-    if(!self)
+    ListData *x = self.pointer;
+    if(!x || x == FREED)
         return 0;
 
-    const ListOps *ops = List_ops(self);
+    const ListOps *ops = listData_ops(x);
 
     if(!ops)
         return 0;
@@ -885,25 +896,26 @@ bytes List_count(const List *self)
     if(!countFn)
         return 0;
 
-    return countFn(self);
+    return countFn(x);
 }
 
-bytes List_size(const List *self)
+bytes List_size(List self)
 {
     return List_count(self);
 }
 
-bytes List_length(const List *self)
+bytes List_length(List self)
 {
     return List_count(self);
 }
 
-bytes List_capacity(const List *self)
+bytes List_capacity(List self)
 {
-    if(!self)
+    ListData *x = self.pointer;
+    if(!x || x == FREED)
         return 0;
 
-    const ListOps *ops = List_ops(self);
+    const ListOps *ops = listData_ops(x);
 
     if(!ops)
         return 0;
@@ -913,66 +925,76 @@ bytes List_capacity(const List *self)
     if(!capFn)
         return 0;
 
-    return capFn(self);
+    return capFn(x);
 }
 
-bool List_isEmpty(const List *self)
+bool List_isEmpty(List self)
 {
     return List_count(self) == 0;
 }
 
-bytes List_stride(const List *self)
+bytes List_stride(List self)
 {
-    if(!self)
+    ListData *x = self.pointer;
+    if(!x || x == FREED)
         return 0;
 
-    return ElementLayout_stride(List_layout(self));
+    return ElementLayout_stride(listData_layout(x));
 }
 
-bytes List_alignment(const List *self)
+bytes List_alignment(List self)
 {
-    if(!self)
+    ListData *x = self.pointer;
+    if(!x || x == FREED)
         return 0;
 
-    return ElementLayout_alignment(List_layout(self));
+    return ElementLayout_alignment(listData_layout(x));
 }
 
-string List_typeName(const List *self)
+string List_typeName(List self)
 {
-    if(!self)
+    ListData *x = self.pointer;
+    if(!x || x == FREED)
         return "nullptr";
 
-    return ElementLayout_typeName(List_layout(self));
+    return ElementLayout_typeName(listData_layout(x));
 }
 
-u64 List_typeHash(const List *self)
+u64 List_typeHash(List self)
 {
-    if(!self)
+    ListData *x = self.pointer;
+    if(!x || x == FREED)
         return 0;
 
-    return ElementLayout_typeHash(List_layout(self));
+    return ElementLayout_typeHash(listData_layout(x));
 }
 
-ListKind List_kind(const List *self)
+ListKind List_kind(List self)
 {
-    if(!self)
+    ListData *x = self.pointer;
+    if(!x || x == FREED)
         return LIST_KIND_UNKNOWN;
 
-    return ListOps_kind(List_ops(self));
+    return ListOps_kind(listData_ops(x));
 }
 
-string List_kindName(const List *self)
+string List_kindName(List self)
 {
-    if(!self)
+    ListData *x = self.pointer;
+    if(!x || x == FREED)
         return "nullptr";
 
-    return ListOps_kindName(List_ops(self));
+    return ListOps_kindName(listData_ops(x));
 }
 
 ;;TEST
-u64 List_exhaustionCount(const List *self)
+u64 List_exhaustionCount(List self)
 {
-    return Collection_exhaustionCount((const Collection*) self);
+    ListData *x = self.pointer;
+    if(!x || x == FREED)
+        return 0;
+
+    return collection_exhaustionCount(listData_base(x));
 }
 
 static fn formatWrite(utf8 *dest, bytes cap, bool *outTruncated, i32 needed)
@@ -984,7 +1006,7 @@ static fn formatWrite(utf8 *dest, bytes cap, bool *outTruncated, i32 needed)
         dest[0] = '\0';
 }
 
-fn List_toString(const List *self, utf8 *dest, bytes cap, bool *outTruncated)
+fn List_toString(List self, utf8 *dest, bytes cap, bool *outTruncated)
 {
     if(!dest || cap == 0) {
         if(outTruncated)
@@ -993,7 +1015,8 @@ fn List_toString(const List *self, utf8 *dest, bytes cap, bool *outTruncated)
         return;
     }
 
-    if(!self) {
+    ListData *x = self.pointer;
+    if(!x || x == FREED) {
         i32 n = snprintf(dest, cap, "List(nullptr)");
         formatWrite(dest, cap, outTruncated, n);
 
@@ -1008,7 +1031,7 @@ fn List_toString(const List *self, utf8 *dest, bytes cap, bool *outTruncated)
     formatWrite(dest, cap, outTruncated, n);
 }
 
-fn List_toStringStruct(const List *self, utf8 *dest, bytes cap, bool *outTruncated)
+fn List_toStringStruct(List self, utf8 *dest, bytes cap, bool *outTruncated)
 {
     if(!dest || cap == 0) {
         if(outTruncated)
@@ -1017,7 +1040,8 @@ fn List_toStringStruct(const List *self, utf8 *dest, bytes cap, bool *outTruncat
         return;
     }
 
-    if(!self) {
+    ListData *x = self.pointer;
+    if(!x || x == FREED) {
         i32 n = snprintf(dest, cap, "List{nullptr}");
         formatWrite(dest, cap, outTruncated, n);
 

@@ -47,12 +47,12 @@
 /**
  * bool active                          - runtime-active flag
  * u32 count                            - live entries
- * ChunkedList **bands[VARIABLE_HASH_BUCKETS] - first-utf8  to  1024 lazy slot lists (null until used)
+ * ChunkedList *bands[VARIABLE_HASH_BUCKETS] - first-utf8  to  1024 lazy slot lists (null until used)
  */
 typedef struct VariableHashMap {
     bool active;
     u32 count;
-    ChunkedList **bands[VARIABLE_HASH_BUCKETS];
+    ChunkedList *bands[VARIABLE_HASH_BUCKETS];
 } VariableHashMap;
 
 bool VariableHashMap_init(VariableHashMap *map);

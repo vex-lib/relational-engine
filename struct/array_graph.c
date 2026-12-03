@@ -58,54 +58,91 @@
  * ============================================================================
  */
 
+;;GETTER
+static inline const GraphOps *agGraph_ops(const GraphData *x)
+{
+    return (*x).ops;
+}
+
+;;GETTER
+static inline MemoryArena *agGraph_arena(const GraphData *x)
+{
+    return (*x).arena;
+}
+
+;;GETTER
+static inline ElementLayout agGraph_vertexLayout(const GraphData *x)
+{
+    return (*x).vertexLayout;
+}
+
+;;GETTER
+static inline ElementLayout agGraph_edgeLayout(const GraphData *x)
+{
+    return (*x).edgeLayout;
+}
+
+;;GETTER
+static inline GraphKind agOps_kind(const GraphOps *ops)
+{
+    return (*ops).kind;
+}
+
+;;GETTER
+static inline GraphData *agObj_base(ArrayGraphData *obj)
+{
+    return &(*obj).base;
+}
+
+
 static GraphOps s_arrayGraphOps;
 static SpinLock s_arrayGraphOpsLock = SPIN_LOCK_INIT;
 static atomic_bool s_arrayGraphOpsReady = false;
 
 ;;GETTER
-static inline ArrayGraphAdj *Ag_adj(const ArrayGraph *ag)
+static inline ArrayGraphAdj *Ag_adj(const ArrayGraphData *ag)
 {
     return (*ag).adj;
 }
 
 ;;GETTER
-static inline bytes Ag_edgeOffset(const ArrayGraph *ag)
+static inline bytes Ag_edgeOffset(const ArrayGraphData *ag)
 {
     return (*ag).edgeOffset;
 }
 
 ;;GETTER
-static inline bytes Ag_edgeSlotStride(const ArrayGraph *ag)
+static inline bytes Ag_edgeSlotStride(const ArrayGraphData *ag)
 {
     return (*ag).edgeSlotStride;
 }
 
 ;;GETTER
-static inline bytes Ag_edgeTotal(const ArrayGraph *ag)
+static inline bytes Ag_edgeTotal(const ArrayGraphData *ag)
 {
     return (*ag).edgeTotal;
 }
 
 ;;SETTER
-static inline fn Ag_setAdj(ArrayGraph *ag, ArrayGraphAdj *adj)
+static inline fn Ag_setAdj(ArrayGraphData *ag, ArrayGraphAdj *adj)
 {
     (*ag).adj = adj;
 }
 
 ;;SETTER
-static inline fn Ag_setEdgeOffset(ArrayGraph *ag, bytes offset)
+static inline fn Ag_setEdgeOffset(ArrayGraphData *ag, bytes offset)
 {
     (*ag).edgeOffset = offset;
 }
 
 ;;SETTER
-static inline fn Ag_setEdgeSlotStride(ArrayGraph *ag, bytes stride)
+static inline fn Ag_setEdgeSlotStride(ArrayGraphData *ag, bytes stride)
 {
     (*ag).edgeSlotStride = stride;
 }
 
 ;;SETTER
-static inline fn Ag_setEdgeTotal(ArrayGraph *ag, bytes total)
+static inline fn Ag_setEdgeTotal(ArrayGraphData *ag, bytes total)
 {
     (*ag).edgeTotal = total;
 }
@@ -147,37 +184,37 @@ static inline fn AgAdj_setCapacity(ArrayGraphAdj *b, u32 cap)
 }
 
 ;;GETTER
-static inline u32 AgColl_activeCount(const Collection *c)
+static inline u32 AgColl_activeCount(const CollectionData *c)
 {
     return (*c).activeCount;
 }
 
 ;;GETTER
-static inline u32 AgColl_capacity(const Collection *c)
+static inline u32 AgColl_capacity(const CollectionData *c)
 {
     return (*c).capacity;
 }
 
 ;;GETTER
-static inline u8 *AgColl_data(const Collection *c)
+static inline u8 *AgColl_data(const CollectionData *c)
 {
     return (*c).data;
 }
 
 ;;SETTER
-static inline fn AgColl_setActiveCount(Collection *c, u32 count)
+static inline fn AgColl_setActiveCount(CollectionData *c, u32 count)
 {
     (*c).activeCount = count;
 }
 
 ;;SETTER
-static inline fn AgColl_setCapacity(Collection *c, u32 cap)
+static inline fn AgColl_setCapacity(CollectionData *c, u32 cap)
 {
     (*c).capacity = cap;
 }
 
 ;;SETTER
-static inline fn AgColl_setData(Collection *c, u8 *data)
+static inline fn AgColl_setData(CollectionData *c, u8 *data)
 {
     (*c).data = data;
 }
@@ -205,10 +242,10 @@ static inline u8 *agEdgePayload(u8 *slot, bytes edgeOffset)
     return slot + edgeOffset;
 }
 
-static bool arrayGraphGrowVertices(ArrayGraph *ag, bytes minCap)
+static bool arrayGraphGrowVertices(ArrayGraphData *ag, bytes minCap)
 {
-    Graph *self = (Graph*) ag;
-    Collection *c = (Collection*) ag;
+    GraphData *self = (GraphData*) ag;
+    CollectionData *c = (CollectionData*) ag;
     u32 oldCap = AgColl_capacity(c);
     bytes newCap = oldCap == 0 ? ARRAY_GRAPH_DEFAULT_CAPACITY : (bytes) oldCap;
 
@@ -219,36 +256,36 @@ static bool arrayGraphGrowVertices(ArrayGraph *ag, bytes minCap)
                 break;
             }
 
-            return Collection_reportExhaustion(c, 0);
+            return collection_reportExhaustion(c, 0);
         }
 
         newCap <<= 1u;
     }
 
     if(newCap >= (bytes) UINT32_MAX)
-        return Collection_reportExhaustion(c, 0);
+        return collection_reportExhaustion(c, 0);
 
-    bytes vStride = Graph_vertexStride(self);
+    bytes vStride = ElementLayout_stride(agGraph_vertexLayout(self));
     bytes vBytes = 0;
     bytes adjBytes = 0;
 
     if(ckd_mul(&vBytes, newCap, vStride)
        || ckd_mul(&adjBytes, newCap, sizeof(ArrayGraphAdj))) {
-        return Collection_reportExhaustion(c, 0);
+        return collection_reportExhaustion(c, 0);
     }
 
-    MemoryArena *arena = Graph_arena(self);
+    MemoryArena *arena = agGraph_arena(self);
     u8 *newVerts = (u8*) Memory_alloc(TYPE_BYTE_ARRAY, arena, vBytes);
 
     if(!newVerts)
-        return Collection_reportExhaustion(c, vBytes);
+        return collection_reportExhaustion(c, vBytes);
 
     ArrayGraphAdj *newAdj = (ArrayGraphAdj*) Memory_alloc(TYPE_BYTE_ARRAY, arena, adjBytes);
 
     if(!newAdj) {
         MemoryArena_free(arena, newVerts);
 
-        return Collection_reportExhaustion(c, adjBytes);
+        return collection_reportExhaustion(c, adjBytes);
     }
 
     memset(newAdj, 0, adjBytes);
@@ -276,16 +313,16 @@ static bool arrayGraphGrowVertices(ArrayGraph *ag, bytes minCap)
     return true;
 }
 
-static bool arrayGraphGrowAdj(ArrayGraph *ag, ArrayGraphAdj *bucket, bytes minCap)
+static bool arrayGraphGrowAdj(ArrayGraphData *ag, ArrayGraphAdj *bucket, bytes minCap)
 {
-    Graph *self = (Graph*) ag;
-    Collection *c = (Collection*) ag;
+    GraphData *self = (GraphData*) ag;
+    CollectionData *c = (CollectionData*) ag;
     u32 oldCap = AgAdj_capacity(bucket);
     bytes newCap = oldCap == 0 ? 4u : (bytes) oldCap;
 
     while(newCap < minCap) {
         if(newCap > ((bytes) UINT32_MAX >> 1u))
-            return Collection_reportExhaustion(c, 0);
+            return collection_reportExhaustion(c, 0);
 
         newCap <<= 1u;
     }
@@ -294,13 +331,13 @@ static bool arrayGraphGrowAdj(ArrayGraph *ag, ArrayGraphAdj *bucket, bytes minCa
     bytes allocBytes = 0;
 
     if(ckd_mul(&allocBytes, newCap, slotStride))
-        return Collection_reportExhaustion(c, 0);
+        return collection_reportExhaustion(c, 0);
 
-    MemoryArena *arena = Graph_arena(self);
+    MemoryArena *arena = agGraph_arena(self);
     u8 *newEdges = (u8*) Memory_alloc(TYPE_BYTE_ARRAY, arena, allocBytes);
 
     if(!newEdges)
-        return Collection_reportExhaustion(c, allocBytes);
+        return collection_reportExhaustion(c, allocBytes);
 
     u8 *oldEdges = AgAdj_edges(bucket);
     u32 active = AgAdj_count(bucket);
@@ -317,21 +354,47 @@ static bool arrayGraphGrowAdj(ArrayGraph *ag, ArrayGraphAdj *bucket, bytes minCa
     return true;
 }
 
-static bytes arrayGraphVertexCount(const Graph *self)
+static bytes arrayGraphVertexCount(const GraphData *self)
 {
     if(!self)
         return 0;
 
-    return (bytes) AgColl_activeCount((const Collection*) self);
+    return (bytes) AgColl_activeCount((const CollectionData*) self);
 }
 
-static bytes arrayGraphEdgeCount(const Graph *self)
+static bool agIsKind(const GraphData *self)
 {
-    if(!ArrayGraph_isArrayGraph(self))
+    if(!self)
+        return false;
+
+    const GraphOps *ops = agGraph_ops(self);
+
+    if(!ops)
+        return false;
+
+    return agOps_kind(ops) == GRAPH_KIND_ARRAY;
+}
+
+static bytes arrayGraphEdgeCount(const GraphData *self)
+{
+    if(!agIsKind(self))
         return 0;
 
-    return Ag_edgeTotal((const ArrayGraph*) self);
+    return Ag_edgeTotal((const ArrayGraphData*) self);
 }
+
+static u32 agAddVertexBytesRaw(GraphData *self, const_any vertex, bytes vertexBytes);
+static any agEmplaceVertexRaw(GraphData *self, u32 *outId);
+static any agVertexRaw(const GraphData *self, u32 id);
+static bool agSetVertexBytesRaw(GraphData *self, u32 id, const_any vertex, bytes vertexBytes);
+static bool agAddEdgeBytesRaw(GraphData *self, u32 from, u32 to, const_any edge, bytes edgeBytes);
+static any agEdgeRaw(const GraphData *self, u32 from, u32 to);
+static bool agRemoveEdgeRaw(GraphData *self, u32 from, u32 to);
+static bytes agOutDegreeRaw(const GraphData *self, u32 from);
+static fn agForEachEdgeRaw(GraphData *self, u32 from, GraphEdgeVisitFn visit, any userdata);
+static List agNeighborsRaw(const GraphData *self, u32 from);
+static fn agClearRaw(GraphData *self);
+static fn agReleaseBackingRaw(GraphData *self);
 
 static const GraphOps *arrayGraphOps()
 {
@@ -343,20 +406,20 @@ static const GraphOps *arrayGraphOps()
     if(!atomic_load_explicit(&s_arrayGraphOpsReady, memory_order_relaxed)) {
         GraphOps_setKind(&s_arrayGraphOps, GRAPH_KIND_ARRAY);
         GraphOps_setKindName(&s_arrayGraphOps, "ArrayGraph");
-        GraphOps_setAddVertexBytes(&s_arrayGraphOps, ArrayGraph_addVertexBytes);
-        GraphOps_setEmplaceVertex(&s_arrayGraphOps, ArrayGraph_emplaceVertex);
-        GraphOps_setVertex(&s_arrayGraphOps, ArrayGraph_vertex);
-        GraphOps_setWriteVertexBytes(&s_arrayGraphOps, ArrayGraph_setVertexBytes);
-        GraphOps_setAddEdgeBytes(&s_arrayGraphOps, ArrayGraph_addEdgeBytes);
-        GraphOps_setEdge(&s_arrayGraphOps, ArrayGraph_edge);
-        GraphOps_setRemoveEdge(&s_arrayGraphOps, ArrayGraph_removeEdge);
-        GraphOps_setOutDegree(&s_arrayGraphOps, ArrayGraph_outDegree);
-        GraphOps_setForEachEdge(&s_arrayGraphOps, ArrayGraph_forEachEdge);
-        GraphOps_setNeighbors(&s_arrayGraphOps, ArrayGraph_neighbors);
-        GraphOps_setClear(&s_arrayGraphOps, ArrayGraph_clear);
+        GraphOps_setAddVertexBytes(&s_arrayGraphOps, agAddVertexBytesRaw);
+        GraphOps_setEmplaceVertex(&s_arrayGraphOps, agEmplaceVertexRaw);
+        GraphOps_setVertex(&s_arrayGraphOps, agVertexRaw);
+        GraphOps_setWriteVertexBytes(&s_arrayGraphOps, agSetVertexBytesRaw);
+        GraphOps_setAddEdgeBytes(&s_arrayGraphOps, agAddEdgeBytesRaw);
+        GraphOps_setEdge(&s_arrayGraphOps, agEdgeRaw);
+        GraphOps_setRemoveEdge(&s_arrayGraphOps, agRemoveEdgeRaw);
+        GraphOps_setOutDegree(&s_arrayGraphOps, agOutDegreeRaw);
+        GraphOps_setForEachEdge(&s_arrayGraphOps, agForEachEdgeRaw);
+        GraphOps_setNeighbors(&s_arrayGraphOps, agNeighborsRaw);
+        GraphOps_setClear(&s_arrayGraphOps, agClearRaw);
         GraphOps_setVertexCount(&s_arrayGraphOps, arrayGraphVertexCount);
         GraphOps_setEdgeCount(&s_arrayGraphOps, arrayGraphEdgeCount);
-        GraphOps_setDestroy(&s_arrayGraphOps, ArrayGraph_free);
+        GraphOps_setDestroy(&s_arrayGraphOps, agReleaseBackingRaw);
         atomic_store_explicit(&s_arrayGraphOpsReady, true, memory_order_release);
     }
 
@@ -366,45 +429,45 @@ static const GraphOps *arrayGraphOps()
 }
 
 ;;CONSTRUCTOR
-Graph *ArrayGraph_newLayout(ElementLayout vertexLayout, ElementLayout edgeLayout,
-                            bytes initialVertices, MemoryArena *arena)
+Graph ArrayGraph_newLayout(ElementLayout vertexLayout, ElementLayout edgeLayout,
+                           bytes initialVertices, MemoryArena *arena)
 {
     if(!ElementLayout_isValid(vertexLayout) || !ElementLayout_isValid(edgeLayout)) {
         THROW("ArrayGraph: invalid layout for <%s, %s>",
               ElementLayout_typeName(vertexLayout),
               ElementLayout_typeName(edgeLayout));
 
-        return nullptr;
+        return Graph_zero();
     }
 
     if(initialVertices >= (bytes) UINT32_MAX) {
         THROW("ArrayGraph: initial vertex capacity %zu overflows u32", initialVertices);
 
-        return nullptr;
+        return Graph_zero();
     }
 
     MemoryArena *targetArena = arena ? arena : Re_arena();
 
     if(!targetArena)
-        return nullptr;
+        return Graph_zero();
 
     bytes edgeAlign = ElementLayout_alignment(edgeLayout);
     bytes slotAlign = edgeAlign > sizeof(u32) ? edgeAlign : sizeof(u32);
     bytes edgeOffset = ElementLayout_alignUp(sizeof(u32), edgeAlign);
     bytes edgeSlotStride = ElementLayout_alignUp(edgeOffset + ElementLayout_stride(edgeLayout), slotAlign);
 
-    ArrayGraph *ag = (ArrayGraph*) Memory_alloc(TYPE_ARRAY_GRAPH, targetArena, sizeof(ArrayGraph));
+    ArrayGraphData *ag = (ArrayGraphData*) Memory_alloc(TYPE_ARRAY_GRAPH, targetArena, sizeof(ArrayGraphData));
 
     if(!ag)
-        return nullptr;
+        return Graph_zero();
 
-    Graph *base = (Graph*) ag;
+    GraphData *base = agObj_base(ag);
 
     if(!Graph_initBase(base, TYPE_ARRAY_GRAPH, arrayGraphOps(),
                        vertexLayout, edgeLayout, targetArena)) {
         MemoryArena_free(targetArena, ag);
 
-        return nullptr;
+        return Graph_zero();
     }
 
     Ag_setAdj(ag, nullptr);
@@ -416,32 +479,40 @@ Graph *ArrayGraph_newLayout(ElementLayout vertexLayout, ElementLayout edgeLayout
         if(!arrayGraphGrowVertices(ag, initialVertices)) {
             MemoryArena_free(targetArena, ag);
 
-            return nullptr;
+            return Graph_zero();
         }
     }
 
-    return base;
+    Graph out;
+    out.id = TYPE_ARRAY_GRAPH;
+    out.pointer = base;
+
+    return out;
 }
 
-bool ArrayGraph_isArrayGraph(const Graph *self)
+bool ArrayGraph_isArrayGraph(Graph selfHandle)
 {
-    return Graph_kind(self) == GRAPH_KIND_ARRAY;
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return false;
+
+    return agIsKind(self);
 }
 
-any ArrayGraph_emplaceVertex(Graph *self, u32 *outId)
+static any agEmplaceVertexRaw(GraphData *self, u32 *outId)
 {
     if(outId)
         *outId = GRAPH_INVALID_VERTEX;
 
-    if(!ArrayGraph_isArrayGraph(self))
+    if(!agIsKind(self))
         return nullptr;
 
-    ArrayGraph *ag = (ArrayGraph*) self;
-    Collection *c = (Collection*) self;
+    ArrayGraphData *ag = (ArrayGraphData*) self;
+    CollectionData *c = (CollectionData*) self;
     u32 active = AgColl_activeCount(c);
 
     if(active >= UINT32_MAX - 1u) {
-        (discard) Collection_reportExhaustion(c, 0);
+        (discard) collection_reportExhaustion(c, 0);
 
         return nullptr;
     }
@@ -451,7 +522,7 @@ any ArrayGraph_emplaceVertex(Graph *self, u32 *outId)
             return nullptr;
     }
 
-    bytes vStride = Graph_vertexStride(self);
+    bytes vStride = ElementLayout_stride(agGraph_vertexLayout(self));
     u8 *slot = AgColl_data(c) + ((bytes) active * vStride);
     memset(slot, 0, vStride);
 
@@ -468,13 +539,13 @@ any ArrayGraph_emplaceVertex(Graph *self, u32 *outId)
     return slot;
 }
 
-u32 ArrayGraph_addVertexBytes(Graph *self, const_any vertex, bytes vertexBytes)
+static u32 agAddVertexBytesRaw(GraphData *self, const_any vertex, bytes vertexBytes)
 {
-    if(!ArrayGraph_isArrayGraph(self) || !vertex || vertexBytes != Graph_vertexStride(self))
+    if(!agIsKind(self) || !vertex || vertexBytes != ElementLayout_stride(agGraph_vertexLayout(self)))
         return GRAPH_INVALID_VERTEX;
 
     u32 id = GRAPH_INVALID_VERTEX;
-    any slot = ArrayGraph_emplaceVertex(self, &id);
+    any slot = agEmplaceVertexRaw(self, &id);
 
     if(!slot)
         return GRAPH_INVALID_VERTEX;
@@ -485,12 +556,12 @@ u32 ArrayGraph_addVertexBytes(Graph *self, const_any vertex, bytes vertexBytes)
 }
 
 ;;HOTCODE
-any ArrayGraph_vertex(const Graph *self, u32 id)
+static any agVertexRaw(const GraphData *self, u32 id)
 {
-    if(!ArrayGraph_isArrayGraph(self))
+    if(!agIsKind(self))
         return nullptr;
 
-    const Collection *c = (const Collection*) self;
+    const CollectionData *c = (const CollectionData*) self;
 
     if(id >= AgColl_activeCount(c))
         return nullptr;
@@ -500,15 +571,15 @@ any ArrayGraph_vertex(const Graph *self, u32 id)
     if(!data)
         return nullptr;
 
-    return data + ((bytes) id * Graph_vertexStride(self));
+    return data + ((bytes) id * ElementLayout_stride(agGraph_vertexLayout(self)));
 }
 
-bool ArrayGraph_setVertexBytes(Graph *self, u32 id, const_any vertex, bytes vertexBytes)
+static bool agSetVertexBytesRaw(GraphData *self, u32 id, const_any vertex, bytes vertexBytes)
 {
-    if(!ArrayGraph_isArrayGraph(self) || !vertex || vertexBytes != Graph_vertexStride(self))
+    if(!agIsKind(self) || !vertex || vertexBytes != ElementLayout_stride(agGraph_vertexLayout(self)))
         return false;
 
-    any slot = ArrayGraph_vertex(self, id);
+    any slot = agVertexRaw(self, id);
 
     if(!slot)
         return false;
@@ -518,13 +589,13 @@ bool ArrayGraph_setVertexBytes(Graph *self, u32 id, const_any vertex, bytes vert
     return true;
 }
 
-bool ArrayGraph_addEdgeBytes(Graph *self, u32 from, u32 to, const_any edge, bytes edgeBytes)
+static bool agAddEdgeBytesRaw(GraphData *self, u32 from, u32 to, const_any edge, bytes edgeBytes)
 {
-    if(!ArrayGraph_isArrayGraph(self) || !edge || edgeBytes != Graph_edgeStride(self))
+    if(!agIsKind(self) || !edge || edgeBytes != ElementLayout_stride(agGraph_edgeLayout(self)))
         return false;
 
-    ArrayGraph *ag = (ArrayGraph*) self;
-    Collection *c = (Collection*) self;
+    ArrayGraphData *ag = (ArrayGraphData*) self;
+    CollectionData *c = (CollectionData*) self;
     u32 active = AgColl_activeCount(c);
 
     if(from >= active || to >= active)
@@ -564,13 +635,13 @@ bool ArrayGraph_addEdgeBytes(Graph *self, u32 from, u32 to, const_any edge, byte
 }
 
 ;;HOTCODE
-any ArrayGraph_edge(const Graph *self, u32 from, u32 to)
+static any agEdgeRaw(const GraphData *self, u32 from, u32 to)
 {
-    if(!ArrayGraph_isArrayGraph(self))
+    if(!agIsKind(self))
         return nullptr;
 
-    const ArrayGraph *ag = (const ArrayGraph*) self;
-    const Collection *c = (const Collection*) self;
+    const ArrayGraphData *ag = (const ArrayGraphData*) self;
+    const CollectionData *c = (const CollectionData*) self;
     u32 active = AgColl_activeCount(c);
 
     if(from >= active || to >= active)
@@ -592,13 +663,13 @@ any ArrayGraph_edge(const Graph *self, u32 from, u32 to)
     return nullptr;
 }
 
-bool ArrayGraph_removeEdge(Graph *self, u32 from, u32 to)
+static bool agRemoveEdgeRaw(GraphData *self, u32 from, u32 to)
 {
-    if(!ArrayGraph_isArrayGraph(self))
+    if(!agIsKind(self))
         return false;
 
-    ArrayGraph *ag = (ArrayGraph*) self;
-    Collection *c = (Collection*) self;
+    ArrayGraphData *ag = (ArrayGraphData*) self;
+    CollectionData *c = (CollectionData*) self;
     u32 active = AgColl_activeCount(c);
 
     if(from >= active || to >= active)
@@ -631,13 +702,13 @@ bool ArrayGraph_removeEdge(Graph *self, u32 from, u32 to)
     return false;
 }
 
-bytes ArrayGraph_outDegree(const Graph *self, u32 from)
+static bytes agOutDegreeRaw(const GraphData *self, u32 from)
 {
-    if(!ArrayGraph_isArrayGraph(self))
+    if(!agIsKind(self))
         return 0;
 
-    const ArrayGraph *ag = (const ArrayGraph*) self;
-    const Collection *c = (const Collection*) self;
+    const ArrayGraphData *ag = (const ArrayGraphData*) self;
+    const CollectionData *c = (const CollectionData*) self;
 
     if(from >= AgColl_activeCount(c))
         return 0;
@@ -645,13 +716,13 @@ bytes ArrayGraph_outDegree(const Graph *self, u32 from)
     return (bytes) AgAdj_count(&Ag_adj(ag)[from]);
 }
 
-fn ArrayGraph_forEachEdge(Graph *self, u32 from, GraphEdgeVisitFn visit, any userdata)
+static fn agForEachEdgeRaw(GraphData *self, u32 from, GraphEdgeVisitFn visit, any userdata)
 {
-    if(!ArrayGraph_isArrayGraph(self) || !visit)
+    if(!agIsKind(self) || !visit)
         return;
 
-    ArrayGraph *ag = (ArrayGraph*) self;
-    Collection *c = (Collection*) self;
+    ArrayGraphData *ag = (ArrayGraphData*) self;
+    CollectionData *c = (CollectionData*) self;
 
     if(from >= AgColl_activeCount(c))
         return;
@@ -668,23 +739,23 @@ fn ArrayGraph_forEachEdge(Graph *self, u32 from, GraphEdgeVisitFn visit, any use
     }
 }
 
-List *ArrayGraph_neighbors(const Graph *self, u32 from)
+static List agNeighborsRaw(const GraphData *self, u32 from)
 {
-    if(!ArrayGraph_isArrayGraph(self))
-        return nullptr;
+    if(!agIsKind(self))
+        return List_zero();
 
-    const ArrayGraph *ag = (const ArrayGraph*) self;
-    const Collection *c = (const Collection*) self;
+    const ArrayGraphData *ag = (const ArrayGraphData*) self;
+    const CollectionData *c = (const CollectionData*) self;
 
     if(from >= AgColl_activeCount(c))
-        return nullptr;
+        return List_zero();
 
     const ArrayGraphAdj *bucket = &Ag_adj(ag)[from];
     u32 deg = AgAdj_count(bucket);
-    List *out = ArrayList_newLayout(ElementLayout_of(u32), deg < 4u ? 4u : deg, Graph_arena(self));
+    List out = ArrayList_newLayout(ElementLayout_of(u32), deg < 4u ? 4u : deg, agGraph_arena(self));
 
-    if(!out)
-        return nullptr;
+    if(!out.pointer)
+        return List_zero();
 
     u8 *edges = AgAdj_edges(bucket);
     bytes slotStride = Ag_edgeSlotStride(ag);
@@ -695,21 +766,21 @@ List *ArrayGraph_neighbors(const Graph *self, u32 from)
         if(!List_addBytes(out, &to, sizeof(u32))) {
             List_free(out);
 
-            return nullptr;
+            return List_zero();
         }
     }
 
     return out;
 }
 
-fn ArrayGraph_clear(Graph *self)
+static fn agClearRaw(GraphData *self)
 {
-    if(!ArrayGraph_isArrayGraph(self))
+    if(!agIsKind(self))
         return;
 
-    ArrayGraph *ag = (ArrayGraph*) self;
-    Collection *c = (Collection*) self;
-    MemoryArena *arena = Graph_arena(self);
+    ArrayGraphData *ag = (ArrayGraphData*) self;
+    CollectionData *c = (CollectionData*) self;
+    MemoryArena *arena = agGraph_arena(self);
     ArrayGraphAdj *adj = Ag_adj(ag);
     u32 active = AgColl_activeCount(c);
 
@@ -731,16 +802,15 @@ fn ArrayGraph_clear(Graph *self)
     Ag_setEdgeTotal(ag, 0);
 }
 
-;;DECONSTRUCT
-fn ArrayGraph_free(Graph *self)
+static fn agReleaseBackingRaw(GraphData *self)
 {
-    if(!ArrayGraph_isArrayGraph(self))
+    if(!agIsKind(self))
         return;
 
-    ArrayGraph *ag = (ArrayGraph*) self;
-    Collection *c = (Collection*) self;
-    MemoryArena *arena = Graph_arena(self);
-    ArrayGraph_clear(self);
+    ArrayGraphData *ag = (ArrayGraphData*) self;
+    CollectionData *c = (CollectionData*) self;
+    MemoryArena *arena = agGraph_arena(self);
+    agClearRaw(self);
 
     ArrayGraphAdj *adj = Ag_adj(ag);
 
@@ -755,6 +825,108 @@ fn ArrayGraph_free(Graph *self)
         MemoryArena_free(arena, verts);
         AgColl_setData(c, nullptr);
     }
+}
 
-    MemoryArena_free(arena, self);
+u32 ArrayGraph_addVertexBytes(Graph selfHandle, const_any vertex, bytes vertexBytes)
+{
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return GRAPH_INVALID_VERTEX;
+
+    return agAddVertexBytesRaw(self, vertex, vertexBytes);
+}
+
+any ArrayGraph_emplaceVertex(Graph selfHandle, u32 *outId)
+{
+    if(outId)
+        *outId = GRAPH_INVALID_VERTEX;
+
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return nullptr;
+
+    return agEmplaceVertexRaw(self, outId);
+}
+
+;;HOTCODE
+any ArrayGraph_vertex(Graph selfHandle, u32 id)
+{
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return nullptr;
+
+    return agVertexRaw(self, id);
+}
+
+bool ArrayGraph_setVertexBytes(Graph selfHandle, u32 id, const_any vertex, bytes vertexBytes)
+{
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return false;
+
+    return agSetVertexBytesRaw(self, id, vertex, vertexBytes);
+}
+
+bool ArrayGraph_addEdgeBytes(Graph selfHandle, u32 from, u32 to, const_any edge, bytes edgeBytes)
+{
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return false;
+
+    return agAddEdgeBytesRaw(self, from, to, edge, edgeBytes);
+}
+
+;;HOTCODE
+any ArrayGraph_edge(Graph selfHandle, u32 from, u32 to)
+{
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return nullptr;
+
+    return agEdgeRaw(self, from, to);
+}
+
+bool ArrayGraph_removeEdge(Graph selfHandle, u32 from, u32 to)
+{
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return false;
+
+    return agRemoveEdgeRaw(self, from, to);
+}
+
+bytes ArrayGraph_outDegree(Graph selfHandle, u32 from)
+{
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return 0;
+
+    return agOutDegreeRaw(self, from);
+}
+
+fn ArrayGraph_forEachEdge(Graph selfHandle, u32 from, GraphEdgeVisitFn visit, any userdata)
+{
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return;
+
+    agForEachEdgeRaw(self, from, visit, userdata);
+}
+
+List ArrayGraph_neighbors(Graph selfHandle, u32 from)
+{
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return List_zero();
+
+    return agNeighborsRaw(self, from);
+}
+
+fn ArrayGraph_clear(Graph selfHandle)
+{
+    GraphData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return;
+
+    agClearRaw(self);
 }

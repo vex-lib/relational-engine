@@ -63,17 +63,25 @@ _Static_assert(sizeof(QueueNode) == 32u, "QueueNode header must be 32 bytes");
  * QueueNode *tailNode   - back node for LinkedQueue (nullptr on ArrayQueue)
  */
 ;;CLASSNAME("Queue")
-typedef struct Queue {
-    Collection collection;
+CLASS(Queue) {
+    CollectionData base;
     QueueKind kind;
     MemoryArena *arena;
     ElementLayout layout;
     QueueNode *headNode;
     QueueNode *tailNode;
-} Queue;
+};
 
-Queue *ArrayQueue_newLayout(ElementLayout layout, bytes initialCapacity, MemoryArena *arena);
-Queue *LinkedQueue_newLayout(ElementLayout layout, MemoryArena *arena);
+static inline Queue Queue_zero()
+{
+    Queue q;
+    q.id = 0;
+    q.pointer = nullptr;
+    return q;
+}
+
+Queue ArrayQueue_newLayout(ElementLayout layout, bytes initialCapacity, MemoryArena *arena);
+Queue LinkedQueue_newLayout(ElementLayout layout, MemoryArena *arena);
 
 #define ArrayQueue_ctor_1(T)             ArrayQueue_newLayout(ElementLayout_of(T), ARRAY_QUEUE_DEFAULT_CAPACITY, Re_arena())
 #define ArrayQueue_ctor_2(T, cap)        ArrayQueue_newLayout(ElementLayout_of(T), (cap), Re_arena())
@@ -86,38 +94,42 @@ Queue *LinkedQueue_newLayout(ElementLayout layout, MemoryArena *arena);
 
 #define Queue(...)                       ArrayQueue(__VA_ARGS__)
 
-bool ArrayQueue_isArrayQueue(const Queue *self);
-bool LinkedQueue_isLinkedQueue(const Queue *self);
+bool ArrayQueue_isArrayQueue(Queue self);
+bool LinkedQueue_isLinkedQueue(Queue self);
 
-bool Queue_pushBytes(Queue *self, const_any elem, bytes elemBytes);
-any Queue_emplace(Queue *self);
-any Queue_peek(const Queue *self);
-bool Queue_peekCopyOut(const Queue *self, any dest, bytes elemBytes, string typeName);
-bool Queue_pop(Queue *self);
-bool Queue_popCopyOut(Queue *self, any dest, bytes elemBytes, string typeName);
-any Queue_get(const Queue *self, bytes index);
-bool Queue_copyOut(const Queue *self, bytes index, any dest, bytes elemBytes, string typeName);
-fn Queue_clear(Queue *self);
-bool Queue_reserve(Queue *self, bytes minCapacity);
-fn Queue_free(Queue *self);
+bool Queue_pushBytes(Queue self, const_any elem, bytes elemBytes);
+any Queue_emplace(Queue self);
+any Queue_peek(Queue self);
+bool Queue_peekCopyOut(Queue self, any dest, bytes elemBytes, string typeName);
+bool Queue_pop(Queue self);
+bool Queue_popCopyOut(Queue self, any dest, bytes elemBytes, string typeName);
+any Queue_get(Queue self, bytes index);
+bool Queue_copyOut(Queue self, bytes index, any dest, bytes elemBytes, string typeName);
+fn Queue_clear(Queue self);
+bool Queue_reserve(Queue self, bytes minCapacity);
+fn Queue_releaseBacking(Queue self);
+#define Queue_free(obj) ({ \
+    Queue_releaseBacking(obj); \
+    Object_free(obj); \
+})
 
-bytes Queue_count(const Queue *self);
-bytes Queue_size(const Queue *self);
-bytes Queue_length(const Queue *self);
-bytes Queue_capacity(const Queue *self);
-bool Queue_isEmpty(const Queue *self);
-bytes Queue_stride(const Queue *self);
-string Queue_typeName(const Queue *self);
-QueueKind Queue_kind(const Queue *self);
-string Queue_kindName(const Queue *self);
-MemoryArena *Queue_arena(const Queue *self);
-ElementLayout Queue_layout(const Queue *self);
+bytes Queue_count(Queue self);
+bytes Queue_size(Queue self);
+bytes Queue_length(Queue self);
+bytes Queue_capacity(Queue self);
+bool Queue_isEmpty(Queue self);
+bytes Queue_stride(Queue self);
+string Queue_typeName(Queue self);
+QueueKind Queue_kind(Queue self);
+string Queue_kindName(Queue self);
+MemoryArena *Queue_arena(Queue self);
+ElementLayout Queue_layout(Queue self);
 
 ;;TEST
-u64 Queue_exhaustionCount(const Queue *self);
+u64 Queue_exhaustionCount(Queue self);
 
-fn Queue_toString(const Queue *self, utf8 *dest, bytes cap, bool *outTruncated);
-fn Queue_toStringStruct(const Queue *self, utf8 *dest, bytes cap, bool *outTruncated);
+fn Queue_toString(Queue self, utf8 *dest, bytes cap, bool *outTruncated);
+fn Queue_toStringStruct(Queue self, utf8 *dest, bytes cap, bool *outTruncated);
 
 #define Queue_push(queue, val)                                               \
     ({                                                                       \

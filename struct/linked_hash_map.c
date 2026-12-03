@@ -69,6 +69,49 @@
  * ============================================================================
  */
 
+;;GETTER
+static inline const MapOps *lhmMap_ops(const MapData *x)
+{
+    return (*x).ops;
+}
+
+;;GETTER
+static inline MemoryArena *lhmMap_arena(const MapData *x)
+{
+    return (*x).arena;
+}
+
+;;GETTER
+static inline ElementLayout lhmMap_keyLayout(const MapData *x)
+{
+    return (*x).keyLayout;
+}
+
+;;GETTER
+static inline ElementLayout lhmMap_valLayout(const MapData *x)
+{
+    return (*x).valLayout;
+}
+
+;;GETTER
+static inline MapKind lhmOps_kind(const MapOps *ops)
+{
+    return (*ops).kind;
+}
+
+;;GETTER
+static inline MapData *lhmObj_base(LinkedHashMapData *obj)
+{
+    return &(*obj).base;
+}
+
+;;GETTER
+static inline const MapData *lhmObj_baseConst(const LinkedHashMapData *obj)
+{
+    return &(*obj).base;
+}
+
+
 #define LHM_TOMBSTONE ((LinkedHashMapNode*) (pointer) 1u)
 
 static MapOps s_linkedHashMapOps;
@@ -112,97 +155,97 @@ static inline fn LhmNode_setHash(LinkedHashMapNode *n, u64 hash)
 }
 
 ;;GETTER
-static inline LinkedHashMapNode **Lhm_table(const LinkedHashMap *m)
+static inline LinkedHashMapNode **Lhm_table(const LinkedHashMapData *m)
 {
     return (*m).table;
 }
 
 ;;SETTER
-static inline fn Lhm_setTable(LinkedHashMap *m, LinkedHashMapNode **table)
+static inline fn Lhm_setTable(LinkedHashMapData *m, LinkedHashMapNode **table)
 {
     (*m).table = table;
 }
 
 ;;GETTER
-static inline LinkedHashMapNode *Lhm_head(const LinkedHashMap *m)
+static inline LinkedHashMapNode *Lhm_head(const LinkedHashMapData *m)
 {
     return (*m).head;
 }
 
 ;;SETTER
-static inline fn Lhm_setHead(LinkedHashMap *m, LinkedHashMapNode *head)
+static inline fn Lhm_setHead(LinkedHashMapData *m, LinkedHashMapNode *head)
 {
     (*m).head = head;
 }
 
 ;;GETTER
-static inline LinkedHashMapNode *Lhm_tail(const LinkedHashMap *m)
+static inline LinkedHashMapNode *Lhm_tail(const LinkedHashMapData *m)
 {
     return (*m).tail;
 }
 
 ;;SETTER
-static inline fn Lhm_setTail(LinkedHashMap *m, LinkedHashMapNode *tail)
+static inline fn Lhm_setTail(LinkedHashMapData *m, LinkedHashMapNode *tail)
 {
     (*m).tail = tail;
 }
 
 ;;GETTER
-static inline bytes Lhm_valOffset(const LinkedHashMap *m)
+static inline bytes Lhm_valOffset(const LinkedHashMapData *m)
 {
     return (*m).valOffset;
 }
 
 ;;SETTER
-static inline fn Lhm_setValOffset(LinkedHashMap *m, bytes off)
+static inline fn Lhm_setValOffset(LinkedHashMapData *m, bytes off)
 {
     (*m).valOffset = off;
 }
 
 ;;GETTER
-static inline bytes Lhm_nodeBytes(const LinkedHashMap *m)
+static inline bytes Lhm_nodeBytes(const LinkedHashMapData *m)
 {
     return (*m).nodeBytes;
 }
 
 ;;SETTER
-static inline fn Lhm_setNodeBytes(LinkedHashMap *m, bytes nb)
+static inline fn Lhm_setNodeBytes(LinkedHashMapData *m, bytes nb)
 {
     (*m).nodeBytes = nb;
 }
 
 ;;GETTER
-static inline u32 Lhm_tombstones(const LinkedHashMap *m)
+static inline u32 Lhm_tombstones(const LinkedHashMapData *m)
 {
     return (*m).tombstones;
 }
 
 ;;SETTER
-static inline fn Lhm_setTombstones(LinkedHashMap *m, u32 t)
+static inline fn Lhm_setTombstones(LinkedHashMapData *m, u32 t)
 {
     (*m).tombstones = t;
 }
 
 ;;GETTER
-static inline u32 LhmColl_activeCount(const Collection *c)
+static inline u32 LhmColl_activeCount(const CollectionData *c)
 {
     return (*c).activeCount;
 }
 
 ;;SETTER
-static inline fn LhmColl_setActiveCount(Collection *c, u32 count)
+static inline fn LhmColl_setActiveCount(CollectionData *c, u32 count)
 {
     (*c).activeCount = count;
 }
 
 ;;GETTER
-static inline u32 LhmColl_capacity(const Collection *c)
+static inline u32 LhmColl_capacity(const CollectionData *c)
 {
     return (*c).capacity;
 }
 
 ;;SETTER
-static inline fn LhmColl_setCapacity(Collection *c, u32 cap)
+static inline fn LhmColl_setCapacity(CollectionData *c, u32 cap)
 {
     (*c).capacity = cap;
 }
@@ -212,7 +255,7 @@ static inline any lhmNodeKey(LinkedHashMapNode *n)
     return ((u8*) n) + sizeof(LinkedHashMapNode);
 }
 
-static inline any lhmNodeVal(const LinkedHashMap *m, LinkedHashMapNode *n)
+static inline any lhmNodeVal(const LinkedHashMapData *m, LinkedHashMapNode *n)
 {
     return ((u8*) n) + Lhm_valOffset(m);
 }
@@ -230,10 +273,10 @@ static bytes lhmPow2(bytes requested)
     return cap;
 }
 
-static bool lhmRehash(LinkedHashMap *m, bytes newCap)
+static bool lhmRehash(LinkedHashMapData *m, bytes newCap)
 {
     if(newCap == 0 || newCap > (bytes) UINT32_MAX) {
-        (discard) Collection_reportExhaustion((Collection*) m, SIZE_MAX);
+        (discard) collection_reportExhaustion((CollectionData*) m, SIZE_MAX);
 
         return false;
     }
@@ -241,16 +284,16 @@ static bool lhmRehash(LinkedHashMap *m, bytes newCap)
     bytes byteCount = 0;
 
     if(ckd_mul(&byteCount, newCap, sizeof(LinkedHashMapNode*))) {
-        (discard) Collection_reportExhaustion((Collection*) m, SIZE_MAX);
+        (discard) collection_reportExhaustion((CollectionData*) m, SIZE_MAX);
 
         return false;
     }
 
-    MemoryArena *arena = Map_arena((const Map*) m);
+    MemoryArena *arena = lhmMap_arena(lhmObj_baseConst(m));
     LinkedHashMapNode **nextTable = (LinkedHashMapNode**) MemoryArena_alloc(arena, TYPE_LINKED_HASH_MAP, byteCount);
 
     if(!nextTable) {
-        (discard) Collection_reportExhaustion((Collection*) m, byteCount);
+        (discard) collection_reportExhaustion((CollectionData*) m, byteCount);
 
         return false;
     }
@@ -276,15 +319,15 @@ static bool lhmRehash(LinkedHashMap *m, bytes newCap)
         (discard) MemoryArena_free(arena, oldTable);
 
     Lhm_setTable(m, nextTable);
-    LhmColl_setCapacity((Collection*) m, (u32) newCap);
+    LhmColl_setCapacity((CollectionData*) m, (u32) newCap);
     Lhm_setTombstones(m, 0);
 
     return true;
 }
 
-static bool lhmEnsureLoad(LinkedHashMap *m)
+static bool lhmEnsureLoad(LinkedHashMapData *m)
 {
-    Collection *c = (Collection*) m;
+    CollectionData *c = (CollectionData*) m;
     bytes cap = (bytes) LhmColl_capacity(c);
     bytes active = (bytes) LhmColl_activeCount(c);
     bytes used = active + (bytes) Lhm_tombstones(m);
@@ -305,21 +348,46 @@ static bool lhmEnsureLoad(LinkedHashMap *m)
     return lhmRehash(m, targetCap);
 }
 
-static bytes lhmCount(const Map *self)
+static bytes lhmCount(const MapData *self)
 {
     if(!self)
         return 0;
 
-    return (bytes) LhmColl_activeCount((const Collection*) self);
+    return (bytes) LhmColl_activeCount((const CollectionData*) self);
 }
 
-static bytes lhmCapacity(const Map *self)
+static bytes lhmCapacity(const MapData *self)
 {
     if(!self)
         return 0;
 
-    return (bytes) LhmColl_capacity((const Collection*) self);
+    return (bytes) LhmColl_capacity((const CollectionData*) self);
 }
+
+static bool lhmIsKind(const MapData *self)
+{
+    if(!self)
+        return false;
+
+    const MapOps *ops = lhmMap_ops(self);
+
+    if(!ops)
+        return false;
+
+    return lhmOps_kind(ops) == MAP_KIND_LINKED_HASH;
+}
+
+static bool lhmPutBytesRaw(MapData *self, const_any key, bytes keyBytes, const_any val, bytes valBytes);
+static any lhmEmplaceBytesRaw(MapData *self, const_any key, bytes keyBytes, bool *outInserted);
+static any lhmGetBytesRaw(const MapData *self, const_any key, bytes keyBytes);
+static bool lhmContainsKeyBytesRaw(const MapData *self, const_any key, bytes keyBytes);
+static bool lhmRemoveBytesRaw(MapData *self, const_any key, bytes keyBytes);
+static fn lhmClearRaw(MapData *self);
+static bool lhmReserveRaw(MapData *self, bytes minCapacity);
+static List lhmKeysRaw(const MapData *self);
+static List lhmValuesRaw(const MapData *self);
+static fn lhmForEachRaw(MapData *self, MapVisitFn visit, any userdata);
+static fn lhmReleaseBackingRaw(MapData *self);
 
 static const MapOps *linkedHashMapOps()
 {
@@ -331,19 +399,19 @@ static const MapOps *linkedHashMapOps()
     if(!atomic_load_explicit(&s_linkedHashMapOpsReady, memory_order_relaxed)) {
         MapOps_setKind(&s_linkedHashMapOps, MAP_KIND_LINKED_HASH);
         MapOps_setKindName(&s_linkedHashMapOps, "LinkedHashMap");
-        MapOps_setPutBytes(&s_linkedHashMapOps, LinkedHashMap_putBytes);
-        MapOps_setEmplaceBytes(&s_linkedHashMapOps, LinkedHashMap_emplaceBytes);
-        MapOps_setGetBytes(&s_linkedHashMapOps, LinkedHashMap_getBytes);
-        MapOps_setContainsBytes(&s_linkedHashMapOps, LinkedHashMap_containsKeyBytes);
-        MapOps_setRemoveBytes(&s_linkedHashMapOps, LinkedHashMap_removeBytes);
-        MapOps_setClear(&s_linkedHashMapOps, LinkedHashMap_clear);
-        MapOps_setReserve(&s_linkedHashMapOps, LinkedHashMap_reserve);
-        MapOps_setKeys(&s_linkedHashMapOps, LinkedHashMap_keys);
-        MapOps_setValues(&s_linkedHashMapOps, LinkedHashMap_values);
-        MapOps_setForEach(&s_linkedHashMapOps, LinkedHashMap_forEach);
+        MapOps_setPutBytes(&s_linkedHashMapOps, lhmPutBytesRaw);
+        MapOps_setEmplaceBytes(&s_linkedHashMapOps, lhmEmplaceBytesRaw);
+        MapOps_setGetBytes(&s_linkedHashMapOps, lhmGetBytesRaw);
+        MapOps_setContainsBytes(&s_linkedHashMapOps, lhmContainsKeyBytesRaw);
+        MapOps_setRemoveBytes(&s_linkedHashMapOps, lhmRemoveBytesRaw);
+        MapOps_setClear(&s_linkedHashMapOps, lhmClearRaw);
+        MapOps_setReserve(&s_linkedHashMapOps, lhmReserveRaw);
+        MapOps_setKeys(&s_linkedHashMapOps, lhmKeysRaw);
+        MapOps_setValues(&s_linkedHashMapOps, lhmValuesRaw);
+        MapOps_setForEach(&s_linkedHashMapOps, lhmForEachRaw);
         MapOps_setCount(&s_linkedHashMapOps, lhmCount);
         MapOps_setCapacity(&s_linkedHashMapOps, lhmCapacity);
-        MapOps_setDestroy(&s_linkedHashMapOps, LinkedHashMap_free);
+        MapOps_setDestroy(&s_linkedHashMapOps, lhmReleaseBackingRaw);
         atomic_store_explicit(&s_linkedHashMapOpsReady, true, memory_order_release);
     }
 
@@ -353,15 +421,15 @@ static const MapOps *linkedHashMapOps()
 }
 
 ;;CONSTRUCTOR
-Map *LinkedHashMap_newLayout(ElementLayout keyLayout, ElementLayout valLayout,
-                             bytes initialCapacity, MemoryArena *arena)
+Map LinkedHashMap_newLayout(ElementLayout keyLayout, ElementLayout valLayout,
+                            bytes initialCapacity, MemoryArena *arena)
 {
     if(!ElementLayout_isValid(keyLayout) || !ElementLayout_isValid(valLayout)) {
         THROW("LinkedHashMap: invalid layout for <%s, %s>",
               ElementLayout_typeName(keyLayout),
               ElementLayout_typeName(valLayout));
 
-        return nullptr;
+        return Map_zero();
     }
 
     bytes req = initialCapacity == 0 ? (bytes) LINKED_HASH_MAP_DEFAULT_CAPACITY : initialCapacity;
@@ -370,28 +438,28 @@ Map *LinkedHashMap_newLayout(ElementLayout keyLayout, ElementLayout valLayout,
     if(cap == 0) {
         (discard) Struct_reportConstructionExhaustion("LinkedHashMap", req);
 
-        return nullptr;
+        return Map_zero();
     }
 
     MemoryArena *targetArena = arena ? arena : Re_arena();
 
     if(!targetArena)
-        return nullptr;
+        return Map_zero();
 
-    LinkedHashMap *m = (LinkedHashMap*) MemoryArena_alloc(targetArena, TYPE_LINKED_HASH_MAP, sizeof(LinkedHashMap));
+    LinkedHashMapData *m = (LinkedHashMapData*) Memory_alloc(TYPE_LINKED_HASH_MAP, targetArena, sizeof(LinkedHashMapData));
 
     if(!m) {
-        (discard) Struct_reportConstructionExhaustion("LinkedHashMap", sizeof(LinkedHashMap));
+        (discard) Struct_reportConstructionExhaustion("LinkedHashMap", sizeof(LinkedHashMapData));
 
-        return nullptr;
+        return Map_zero();
     }
 
-    Map *map = (Map*) m;
+    MapData *map = lhmObj_base(m);
 
     if(!Map_initBase(map, TYPE_LINKED_HASH_MAP, linkedHashMapOps(), keyLayout, valLayout, targetArena)) {
         (discard) MemoryArena_free(targetArena, m);
 
-        return nullptr;
+        return Map_zero();
     }
 
     bytes valOff = ElementLayout_alignUp(sizeof(LinkedHashMapNode) + ElementLayout_stride(keyLayout),
@@ -409,26 +477,32 @@ Map *LinkedHashMap_newLayout(ElementLayout keyLayout, ElementLayout valLayout,
         (discard) Struct_reportConstructionExhaustion("LinkedHashMap", cap * sizeof(LinkedHashMapNode*));
         (discard) MemoryArena_free(targetArena, m);
 
-        return nullptr;
+        return Map_zero();
     }
 
-    return map;
+    Map out;
+    out.id = TYPE_LINKED_HASH_MAP;
+    out.pointer = map;
+
+    return out;
 }
 
-bool LinkedHashMap_isLinkedHashMap(const Map *self)
+bool LinkedHashMap_isLinkedHashMap(Map selfHandle)
 {
-    if(!self)
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return false;
 
-    return Map_kind(self) == MAP_KIND_LINKED_HASH;
+    return lhmIsKind(self);
 }
 
-any LinkedHashMap_firstKey(const Map *self)
+any LinkedHashMap_firstKey(Map selfHandle)
 {
-    if(!LinkedHashMap_isLinkedHashMap(self))
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED || !lhmIsKind(self))
         return nullptr;
 
-    LinkedHashMapNode *head = Lhm_head((const LinkedHashMap*) self);
+    LinkedHashMapNode *head = Lhm_head((const LinkedHashMapData*) self);
 
     if(!head)
         return nullptr;
@@ -436,12 +510,13 @@ any LinkedHashMap_firstKey(const Map *self)
     return lhmNodeKey(head);
 }
 
-any LinkedHashMap_lastKey(const Map *self)
+any LinkedHashMap_lastKey(Map selfHandle)
 {
-    if(!LinkedHashMap_isLinkedHashMap(self))
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED || !lhmIsKind(self))
         return nullptr;
 
-    LinkedHashMapNode *tail = Lhm_tail((const LinkedHashMap*) self);
+    LinkedHashMapNode *tail = Lhm_tail((const LinkedHashMapData*) self);
 
     if(!tail)
         return nullptr;
@@ -449,12 +524,13 @@ any LinkedHashMap_lastKey(const Map *self)
     return lhmNodeKey(tail);
 }
 
-any LinkedHashMap_firstValue(const Map *self)
+any LinkedHashMap_firstValue(Map selfHandle)
 {
-    if(!LinkedHashMap_isLinkedHashMap(self))
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED || !lhmIsKind(self))
         return nullptr;
 
-    const LinkedHashMap *m = (const LinkedHashMap*) self;
+    const LinkedHashMapData *m = (const LinkedHashMapData*) self;
     LinkedHashMapNode *head = Lhm_head(m);
 
     if(!head)
@@ -463,12 +539,13 @@ any LinkedHashMap_firstValue(const Map *self)
     return lhmNodeVal(m, head);
 }
 
-any LinkedHashMap_lastValue(const Map *self)
+any LinkedHashMap_lastValue(Map selfHandle)
 {
-    if(!LinkedHashMap_isLinkedHashMap(self))
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED || !lhmIsKind(self))
         return nullptr;
 
-    const LinkedHashMap *m = (const LinkedHashMap*) self;
+    const LinkedHashMapData *m = (const LinkedHashMapData*) self;
     LinkedHashMapNode *tail = Lhm_tail(m);
 
     if(!tail)
@@ -477,25 +554,25 @@ any LinkedHashMap_lastValue(const Map *self)
     return lhmNodeVal(m, tail);
 }
 
-any LinkedHashMap_emplaceBytes(Map *self, const_any key, bytes keyBytes, bool *outInserted)
+static any lhmEmplaceBytesRaw(MapData *self, const_any key, bytes keyBytes, bool *outInserted)
 {
     if(outInserted)
         *outInserted = false;
 
-    if(!LinkedHashMap_isLinkedHashMap(self) || !key)
+    if(!lhmIsKind(self) || !key)
         return nullptr;
 
-    ElementLayout keyLayout = Map_keyLayout(self);
+    ElementLayout keyLayout = lhmMap_keyLayout(self);
 
     if(keyBytes != ElementLayout_stride(keyLayout))
         return nullptr;
 
-    LinkedHashMap *m = (LinkedHashMap*) self;
+    LinkedHashMapData *m = (LinkedHashMapData*) self;
 
     if(!lhmEnsureLoad(m))
         return nullptr;
 
-    Collection *c = (Collection*) self;
+    CollectionData *c = (CollectionData*) self;
     bytes cap = (bytes) LhmColl_capacity(c);
     LinkedHashMapNode **table = Lhm_table(m);
     u64 hash = ElementLayout_hash(keyLayout, key);
@@ -509,12 +586,12 @@ any LinkedHashMap_emplaceBytes(Map *self, const_any key, bytes keyBytes, bool *o
         if(entry == nullptr) {
             bytes targetIdx = firstDeleted != SIZE_MAX ? firstDeleted : idx;
             bytes nb = Lhm_nodeBytes(m);
-            LinkedHashMapNode *node = (LinkedHashMapNode*) MemoryArena_alloc(Map_arena(self),
+            LinkedHashMapNode *node = (LinkedHashMapNode*) MemoryArena_alloc(lhmMap_arena(self),
                                                                              TYPE_LINKED_HASH_MAP_NODE,
                                                                              nb);
 
             if(!node) {
-                (discard) Collection_reportExhaustion(c, nb);
+                (discard) collection_reportExhaustion(c, nb);
 
                 return nullptr;
             }
@@ -561,15 +638,15 @@ any LinkedHashMap_emplaceBytes(Map *self, const_any key, bytes keyBytes, bool *o
     return nullptr;
 }
 
-bool LinkedHashMap_putBytes(Map *self, const_any key, bytes keyBytes, const_any val, bytes valBytes)
+static bool lhmPutBytesRaw(MapData *self, const_any key, bytes keyBytes, const_any val, bytes valBytes)
 {
-    if(!LinkedHashMap_isLinkedHashMap(self) || !key || !val)
+    if(!lhmIsKind(self) || !key || !val)
         return false;
 
-    if(valBytes != Map_valStride(self))
+    if(valBytes != ElementLayout_stride(lhmMap_valLayout(self)))
         return false;
 
-    any valSlot = LinkedHashMap_emplaceBytes(self, key, keyBytes, nullptr);
+    any valSlot = lhmEmplaceBytesRaw(self, key, keyBytes, nullptr);
 
     if(!valSlot)
         return false;
@@ -580,18 +657,18 @@ bool LinkedHashMap_putBytes(Map *self, const_any key, bytes keyBytes, const_any 
 }
 
 ;;HOTCODE
-any LinkedHashMap_getBytes(const Map *self, const_any key, bytes keyBytes)
+static any lhmGetBytesRaw(const MapData *self, const_any key, bytes keyBytes)
 {
-    if(!LinkedHashMap_isLinkedHashMap(self) || !key)
+    if(!lhmIsKind(self) || !key)
         return nullptr;
 
-    ElementLayout keyLayout = Map_keyLayout(self);
+    ElementLayout keyLayout = lhmMap_keyLayout(self);
 
     if(keyBytes != ElementLayout_stride(keyLayout))
         return nullptr;
 
-    const LinkedHashMap *m = (const LinkedHashMap*) self;
-    bytes cap = (bytes) LhmColl_capacity((const Collection*) self);
+    const LinkedHashMapData *m = (const LinkedHashMapData*) self;
+    bytes cap = (bytes) LhmColl_capacity((const CollectionData*) self);
     LinkedHashMapNode **table = Lhm_table(m);
 
     if(cap == 0 || !table)
@@ -618,23 +695,23 @@ any LinkedHashMap_getBytes(const Map *self, const_any key, bytes keyBytes)
     return nullptr;
 }
 
-bool LinkedHashMap_containsKeyBytes(const Map *self, const_any key, bytes keyBytes)
+static bool lhmContainsKeyBytesRaw(const MapData *self, const_any key, bytes keyBytes)
 {
-    return LinkedHashMap_getBytes(self, key, keyBytes) != nullptr;
+    return lhmGetBytesRaw(self, key, keyBytes) != nullptr;
 }
 
-bool LinkedHashMap_removeBytes(Map *self, const_any key, bytes keyBytes)
+static bool lhmRemoveBytesRaw(MapData *self, const_any key, bytes keyBytes)
 {
-    if(!LinkedHashMap_isLinkedHashMap(self) || !key)
+    if(!lhmIsKind(self) || !key)
         return false;
 
-    ElementLayout keyLayout = Map_keyLayout(self);
+    ElementLayout keyLayout = lhmMap_keyLayout(self);
 
     if(keyBytes != ElementLayout_stride(keyLayout))
         return false;
 
-    LinkedHashMap *m = (LinkedHashMap*) self;
-    Collection *c = (Collection*) self;
+    LinkedHashMapData *m = (LinkedHashMapData*) self;
+    CollectionData *c = (CollectionData*) self;
     bytes cap = (bytes) LhmColl_capacity(c);
     LinkedHashMapNode **table = Lhm_table(m);
 
@@ -672,7 +749,7 @@ bool LinkedHashMap_removeBytes(Map *self, const_any key, bytes keyBytes)
             table[idx] = LHM_TOMBSTONE;
             LhmColl_setActiveCount(c, LhmColl_activeCount(c) - 1u);
             Lhm_setTombstones(m, Lhm_tombstones(m) + 1u);
-            (discard) MemoryArena_free(Map_arena(self), entry);
+            (discard) MemoryArena_free(lhmMap_arena(self), entry);
 
             return true;
         }
@@ -683,13 +760,13 @@ bool LinkedHashMap_removeBytes(Map *self, const_any key, bytes keyBytes)
     return false;
 }
 
-fn LinkedHashMap_clear(Map *self)
+static fn lhmClearRaw(MapData *self)
 {
-    if(!LinkedHashMap_isLinkedHashMap(self))
+    if(!lhmIsKind(self))
         return;
 
-    LinkedHashMap *m = (LinkedHashMap*) self;
-    MemoryArena *arena = Map_arena(self);
+    LinkedHashMapData *m = (LinkedHashMapData*) self;
+    MemoryArena *arena = lhmMap_arena(self);
     LinkedHashMapNode *cur = Lhm_head(m);
 
     while(cur) {
@@ -701,7 +778,7 @@ fn LinkedHashMap_clear(Map *self)
     Lhm_setHead(m, nullptr);
     Lhm_setTail(m, nullptr);
 
-    Collection *c = (Collection*) self;
+    CollectionData *c = (CollectionData*) self;
     bytes cap = (bytes) LhmColl_capacity(c);
     LinkedHashMapNode **table = Lhm_table(m);
 
@@ -712,39 +789,39 @@ fn LinkedHashMap_clear(Map *self)
     Lhm_setTombstones(m, 0);
 }
 
-bool LinkedHashMap_reserve(Map *self, bytes minCapacity)
+static bool lhmReserveRaw(MapData *self, bytes minCapacity)
 {
-    if(!LinkedHashMap_isLinkedHashMap(self))
+    if(!lhmIsKind(self))
         return false;
 
-    LinkedHashMap *m = (LinkedHashMap*) self;
+    LinkedHashMapData *m = (LinkedHashMapData*) self;
     bytes neededSlots = minCapacity + (minCapacity / 3u) + 2u;
     bytes targetCap = lhmPow2(neededSlots);
 
     if(targetCap == 0) {
-        (discard) Collection_reportExhaustion((Collection*) self, SIZE_MAX);
+        (discard) collection_reportExhaustion((CollectionData*) self, SIZE_MAX);
 
         return false;
     }
 
-    if(targetCap <= (bytes) LhmColl_capacity((const Collection*) self))
+    if(targetCap <= (bytes) LhmColl_capacity((const CollectionData*) self))
         return true;
 
     return lhmRehash(m, targetCap);
 }
 
-List *LinkedHashMap_keys(const Map *self)
+static List lhmKeysRaw(const MapData *self)
 {
-    if(!LinkedHashMap_isLinkedHashMap(self))
-        return nullptr;
+    if(!lhmIsKind(self))
+        return List_zero();
 
-    const LinkedHashMap *m = (const LinkedHashMap*) self;
-    bytes active = (bytes) LhmColl_activeCount((const Collection*) self);
-    ElementLayout keyLayout = Map_keyLayout(self);
-    List *out = ArrayList_newLayout(keyLayout, active, Map_arena(self));
+    const LinkedHashMapData *m = (const LinkedHashMapData*) self;
+    bytes active = (bytes) LhmColl_activeCount((const CollectionData*) self);
+    ElementLayout keyLayout = lhmMap_keyLayout(self);
+    List out = ArrayList_newLayout(keyLayout, active, lhmMap_arena(self));
 
-    if(!out)
-        return nullptr;
+    if(!out.pointer)
+        return List_zero();
 
     bytes keyStride = ElementLayout_stride(keyLayout);
     LinkedHashMapNode *cur = Lhm_head(m);
@@ -757,18 +834,18 @@ List *LinkedHashMap_keys(const Map *self)
     return out;
 }
 
-List *LinkedHashMap_values(const Map *self)
+static List lhmValuesRaw(const MapData *self)
 {
-    if(!LinkedHashMap_isLinkedHashMap(self))
-        return nullptr;
+    if(!lhmIsKind(self))
+        return List_zero();
 
-    const LinkedHashMap *m = (const LinkedHashMap*) self;
-    bytes active = (bytes) LhmColl_activeCount((const Collection*) self);
-    ElementLayout valLayout = Map_valLayout(self);
-    List *out = ArrayList_newLayout(valLayout, active, Map_arena(self));
+    const LinkedHashMapData *m = (const LinkedHashMapData*) self;
+    bytes active = (bytes) LhmColl_activeCount((const CollectionData*) self);
+    ElementLayout valLayout = lhmMap_valLayout(self);
+    List out = ArrayList_newLayout(valLayout, active, lhmMap_arena(self));
 
-    if(!out)
-        return nullptr;
+    if(!out.pointer)
+        return List_zero();
 
     bytes valStride = ElementLayout_stride(valLayout);
     LinkedHashMapNode *cur = Lhm_head(m);
@@ -781,12 +858,12 @@ List *LinkedHashMap_values(const Map *self)
     return out;
 }
 
-fn LinkedHashMap_forEach(Map *self, MapVisitFn visit, any userdata)
+static fn lhmForEachRaw(MapData *self, MapVisitFn visit, any userdata)
 {
-    if(!LinkedHashMap_isLinkedHashMap(self) || !visit)
+    if(!lhmIsKind(self) || !visit)
         return;
 
-    LinkedHashMap *m = (LinkedHashMap*) self;
+    LinkedHashMapData *m = (LinkedHashMapData*) self;
     LinkedHashMapNode *cur = Lhm_head(m);
     bytes idx = 0;
 
@@ -798,27 +875,112 @@ fn LinkedHashMap_forEach(Map *self, MapVisitFn visit, any userdata)
     }
 }
 
-;;DECONSTRUCT
-fn LinkedHashMap_free(Map *self)
+static fn lhmReleaseBackingRaw(MapData *self)
 {
-    if(!self)
+    if(!lhmIsKind(self))
         return;
 
-    if(!LinkedHashMap_isLinkedHashMap(self)) {
-        Map_free(self);
-
-        return;
-    }
-
-    LinkedHashMap_clear(self);
-    LinkedHashMap *m = (LinkedHashMap*) self;
-    MemoryArena *arena = Map_arena(self);
+    lhmClearRaw(self);
+    LinkedHashMapData *m = (LinkedHashMapData*) self;
+    MemoryArena *arena = lhmMap_arena(self);
     LinkedHashMapNode **table = Lhm_table(m);
 
     if(table) {
         Lhm_setTable(m, nullptr);
         (discard) MemoryArena_free(arena, table);
     }
+}
 
-    (discard) MemoryArena_free(arena, self);
+bool LinkedHashMap_putBytes(Map selfHandle, const_any key, bytes keyBytes, const_any val, bytes valBytes)
+{
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return false;
+
+    return lhmPutBytesRaw(self, key, keyBytes, val, valBytes);
+}
+
+any LinkedHashMap_emplaceBytes(Map selfHandle, const_any key, bytes keyBytes, bool *outInserted)
+{
+    if(outInserted)
+        *outInserted = false;
+
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return nullptr;
+
+    return lhmEmplaceBytesRaw(self, key, keyBytes, outInserted);
+}
+
+;;HOTCODE
+any LinkedHashMap_getBytes(Map selfHandle, const_any key, bytes keyBytes)
+{
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return nullptr;
+
+    return lhmGetBytesRaw(self, key, keyBytes);
+}
+
+bool LinkedHashMap_containsKeyBytes(Map selfHandle, const_any key, bytes keyBytes)
+{
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return false;
+
+    return lhmContainsKeyBytesRaw(self, key, keyBytes);
+}
+
+bool LinkedHashMap_removeBytes(Map selfHandle, const_any key, bytes keyBytes)
+{
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return false;
+
+    return lhmRemoveBytesRaw(self, key, keyBytes);
+}
+
+fn LinkedHashMap_clear(Map selfHandle)
+{
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return;
+
+    lhmClearRaw(self);
+}
+
+bool LinkedHashMap_reserve(Map selfHandle, bytes minCapacity)
+{
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return false;
+
+    return lhmReserveRaw(self, minCapacity);
+}
+
+List LinkedHashMap_keys(Map selfHandle)
+{
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return List_zero();
+
+    return lhmKeysRaw(self);
+}
+
+List LinkedHashMap_values(Map selfHandle)
+{
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return List_zero();
+
+    return lhmValuesRaw(self);
+}
+
+fn LinkedHashMap_forEach(Map selfHandle, MapVisitFn visit, any userdata)
+{
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return;
+
+    lhmForEachRaw(self, visit, userdata);
 }

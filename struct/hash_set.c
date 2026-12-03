@@ -68,6 +68,37 @@
  * ============================================================================
  */
 
+;;GETTER
+static inline const SetOps *hsSet_ops(const SetData *x)
+{
+    return (*x).ops;
+}
+
+;;GETTER
+static inline MemoryArena *hsSet_arena(const SetData *x)
+{
+    return (*x).arena;
+}
+
+;;GETTER
+static inline ElementLayout hsSet_layout(const SetData *x)
+{
+    return (*x).layout;
+}
+
+;;GETTER
+static inline SetKind hsOps_kind(const SetOps *ops)
+{
+    return (*ops).kind;
+}
+
+;;GETTER
+static inline SetData *hsObj_base(HashSetData *obj)
+{
+    return &(*obj).base;
+}
+
+
 static const u8 HS_STATE_EMPTY = 0u;
 static const u8 HS_STATE_OCCUPIED = 1u;
 static const u8 HS_STATE_DELETED = 2u;
@@ -77,73 +108,73 @@ static SpinLock s_hashSetOpsLock = SPIN_LOCK_INIT;
 static atomic_bool s_hashSetOpsReady = false;
 
 ;;GETTER
-static inline bytes Hs_elemOffset(const HashSet *hs)
+static inline bytes Hs_elemOffset(const HashSetData *hs)
 {
     return (*hs).elemOffset;
 }
 
 ;;GETTER
-static inline bytes Hs_slotStride(const HashSet *hs)
+static inline bytes Hs_slotStride(const HashSetData *hs)
 {
     return (*hs).slotStride;
 }
 
 ;;GETTER
-static inline u32 Hs_tombstones(const HashSet *hs)
+static inline u32 Hs_tombstones(const HashSetData *hs)
 {
     return (*hs).tombstones;
 }
 
 ;;SETTER
-static inline fn Hs_setElemOffset(HashSet *hs, bytes offset)
+static inline fn Hs_setElemOffset(HashSetData *hs, bytes offset)
 {
     (*hs).elemOffset = offset;
 }
 
 ;;SETTER
-static inline fn Hs_setSlotStride(HashSet *hs, bytes stride)
+static inline fn Hs_setSlotStride(HashSetData *hs, bytes stride)
 {
     (*hs).slotStride = stride;
 }
 
 ;;SETTER
-static inline fn Hs_setTombstones(HashSet *hs, u32 tombstones)
+static inline fn Hs_setTombstones(HashSetData *hs, u32 tombstones)
 {
     (*hs).tombstones = tombstones;
 }
 
 ;;GETTER
-static inline u32 HsColl_activeCount(const Collection *c)
+static inline u32 HsColl_activeCount(const CollectionData *c)
 {
     return (*c).activeCount;
 }
 
 ;;GETTER
-static inline u32 HsColl_capacity(const Collection *c)
+static inline u32 HsColl_capacity(const CollectionData *c)
 {
     return (*c).capacity;
 }
 
 ;;GETTER
-static inline u8 *HsColl_data(const Collection *c)
+static inline u8 *HsColl_data(const CollectionData *c)
 {
     return (*c).data;
 }
 
 ;;SETTER
-static inline fn HsColl_setActiveCount(Collection *c, u32 count)
+static inline fn HsColl_setActiveCount(CollectionData *c, u32 count)
 {
     (*c).activeCount = count;
 }
 
 ;;SETTER
-static inline fn HsColl_setCapacity(Collection *c, u32 cap)
+static inline fn HsColl_setCapacity(CollectionData *c, u32 cap)
 {
     (*c).capacity = cap;
 }
 
 ;;SETTER
-static inline fn HsColl_setData(Collection *c, u8 *data)
+static inline fn HsColl_setData(CollectionData *c, u8 *data)
 {
     (*c).data = data;
 }
@@ -195,34 +226,34 @@ static inline u8 *hsSlotElem(u8 *slot, bytes elemOffset)
     return slot + elemOffset;
 }
 
-static bool hashSetRehash(HashSet *hs, bytes requestedCap)
+static bool hashSetRehash(HashSetData *hs, bytes requestedCap)
 {
-    Set *self = (Set*) hs;
-    Collection *c = (Collection*) hs;
+    SetData *self = (SetData*) hs;
+    CollectionData *c = (CollectionData*) hs;
     bytes newCap = pow2Capacity(requestedCap);
 
     if(newCap == 0 || newCap > (bytes) UINT32_MAX) {
-        return Collection_reportExhaustion(c, 0);
+        return collection_reportExhaustion(c, 0);
     }
 
     bytes slotStride = Hs_slotStride(hs);
     bytes allocBytes = 0;
 
     if(ckd_mul(&allocBytes, newCap, slotStride))
-        return Collection_reportExhaustion(c, 0);
+        return collection_reportExhaustion(c, 0);
 
-    MemoryArena *arena = Set_arena(self);
+    MemoryArena *arena = hsSet_arena(self);
     u8 *newBuf = (u8*) Memory_alloc(TYPE_BYTE_ARRAY, arena, allocBytes);
 
     if(!newBuf)
-        return Collection_reportExhaustion(c, allocBytes);
+        return collection_reportExhaustion(c, allocBytes);
 
     memset(newBuf, 0, allocBytes);
 
     u8 *oldBuf = HsColl_data(c);
     u32 oldCap = HsColl_capacity(c);
     bytes elemOffset = Hs_elemOffset(hs);
-    bytes stride = Set_stride(self);
+    bytes stride = ElementLayout_stride(hsSet_layout(self));
     bytes mask = newCap - 1u;
 
     for(u32 i = 0; i < oldCap; i++) {
@@ -259,21 +290,44 @@ static bool hashSetRehash(HashSet *hs, bytes requestedCap)
     return true;
 }
 
-static bytes hashSetCount(const Set *self)
+static bytes hashSetCount(const SetData *self)
 {
     if(!self)
         return 0;
 
-    return (bytes) HsColl_activeCount((const Collection*) self);
+    return (bytes) HsColl_activeCount((const CollectionData*) self);
 }
 
-static bytes hashSetCapacity(const Set *self)
+static bytes hashSetCapacity(const SetData *self)
 {
     if(!self)
         return 0;
 
-    return (bytes) HsColl_capacity((const Collection*) self);
+    return (bytes) HsColl_capacity((const CollectionData*) self);
 }
+
+static bool hashSetIsKind(const SetData *self)
+{
+    if(!self)
+        return false;
+
+    const SetOps *ops = hsSet_ops(self);
+
+    if(!ops)
+        return false;
+
+    return hsOps_kind(ops) == SET_KIND_HASH;
+}
+
+static bool hashSetAddBytesRaw(SetData *self, const_any elem, bytes elemBytes);
+static any hashSetGetBytesRaw(const SetData *self, const_any elem, bytes elemBytes);
+static bool hashSetContainsBytesRaw(const SetData *self, const_any elem, bytes elemBytes);
+static bool hashSetRemoveBytesRaw(SetData *self, const_any elem, bytes elemBytes);
+static fn hashSetClearRaw(SetData *self);
+static bool hashSetReserveRaw(SetData *self, bytes minCapacity);
+static List hashSetToListRaw(const SetData *self);
+static fn hashSetForEachRaw(SetData *self, SetVisitFn visit, any userdata);
+static fn hashSetReleaseBackingRaw(SetData *self);
 
 static const SetOps *hashSetOps()
 {
@@ -285,17 +339,17 @@ static const SetOps *hashSetOps()
     if(!atomic_load_explicit(&s_hashSetOpsReady, memory_order_relaxed)) {
         SetOps_setKind(&s_hashSetOps, SET_KIND_HASH);
         SetOps_setKindName(&s_hashSetOps, "HashSet");
-        SetOps_setAddBytes(&s_hashSetOps, HashSet_addBytes);
-        SetOps_setContainsBytes(&s_hashSetOps, HashSet_containsBytes);
-        SetOps_setGetBytes(&s_hashSetOps, HashSet_getBytes);
-        SetOps_setRemoveBytes(&s_hashSetOps, HashSet_removeBytes);
-        SetOps_setClear(&s_hashSetOps, HashSet_clear);
-        SetOps_setReserve(&s_hashSetOps, HashSet_reserve);
-        SetOps_setToList(&s_hashSetOps, HashSet_toList);
-        SetOps_setForEach(&s_hashSetOps, HashSet_forEach);
+        SetOps_setAddBytes(&s_hashSetOps, hashSetAddBytesRaw);
+        SetOps_setContainsBytes(&s_hashSetOps, hashSetContainsBytesRaw);
+        SetOps_setGetBytes(&s_hashSetOps, hashSetGetBytesRaw);
+        SetOps_setRemoveBytes(&s_hashSetOps, hashSetRemoveBytesRaw);
+        SetOps_setClear(&s_hashSetOps, hashSetClearRaw);
+        SetOps_setReserve(&s_hashSetOps, hashSetReserveRaw);
+        SetOps_setToList(&s_hashSetOps, hashSetToListRaw);
+        SetOps_setForEach(&s_hashSetOps, hashSetForEachRaw);
         SetOps_setCount(&s_hashSetOps, hashSetCount);
         SetOps_setCapacity(&s_hashSetOps, hashSetCapacity);
-        SetOps_setDestroy(&s_hashSetOps, HashSet_free);
+        SetOps_setDestroy(&s_hashSetOps, hashSetReleaseBackingRaw);
         atomic_store_explicit(&s_hashSetOpsReady, true, memory_order_release);
     }
 
@@ -305,18 +359,18 @@ static const SetOps *hashSetOps()
 }
 
 ;;CONSTRUCTOR
-Set *HashSet_newLayout(ElementLayout layout, bytes initialCapacity, MemoryArena *arena)
+Set HashSet_newLayout(ElementLayout layout, bytes initialCapacity, MemoryArena *arena)
 {
     if(!ElementLayout_isValid(layout)) {
         THROW("HashSet: invalid layout for '%s'", ElementLayout_typeName(layout));
 
-        return nullptr;
+        return Set_zero();
     }
 
     MemoryArena *targetArena = arena ? arena : Re_arena();
 
     if(!targetArena)
-        return nullptr;
+        return Set_zero();
 
     bytes req = initialCapacity < 4u ? 4u : initialCapacity;
     bytes cap = pow2Capacity(req);
@@ -324,7 +378,7 @@ Set *HashSet_newLayout(ElementLayout layout, bytes initialCapacity, MemoryArena 
     if(cap == 0 || cap > (bytes) UINT32_MAX) {
         THROW("HashSet: initial capacity %zu overflows u32", initialCapacity);
 
-        return nullptr;
+        return Set_zero();
     }
 
     bytes elemAlign = ElementLayout_alignment(layout);
@@ -339,20 +393,20 @@ Set *HashSet_newLayout(ElementLayout layout, bytes initialCapacity, MemoryArena 
     if(ckd_mul(&allocBytes, cap, slotStride)) {
         THROW("HashSet: initial allocation overflow");
 
-        return nullptr;
+        return Set_zero();
     }
 
-    HashSet *hs = (HashSet*) Memory_alloc(TYPE_HASH_SET, targetArena, sizeof(HashSet));
+    HashSetData *hs = (HashSetData*) Memory_alloc(TYPE_HASH_SET, targetArena, sizeof(HashSetData));
 
     if(!hs)
-        return nullptr;
+        return Set_zero();
 
-    Set *base = (Set*) hs;
+    SetData *base = hsObj_base(hs);
 
     if(!Set_initBase(base, TYPE_HASH_SET, hashSetOps(), layout, targetArena)) {
         MemoryArena_free(targetArena, hs);
 
-        return nullptr;
+        return Set_zero();
     }
 
     u8 *buf = (u8*) Memory_alloc(TYPE_BYTE_ARRAY, targetArena, allocBytes);
@@ -360,34 +414,42 @@ Set *HashSet_newLayout(ElementLayout layout, bytes initialCapacity, MemoryArena 
     if(!buf) {
         MemoryArena_free(targetArena, hs);
 
-        return nullptr;
+        return Set_zero();
     }
 
     memset(buf, 0, allocBytes);
 
-    Collection *c = (Collection*) hs;
+    CollectionData *c = (CollectionData*) hs;
     HsColl_setData(c, buf);
     HsColl_setCapacity(c, (u32) cap);
     Hs_setElemOffset(hs, elemOffset);
     Hs_setSlotStride(hs, slotStride);
     Hs_setTombstones(hs, 0);
 
-    return base;
+    Set out;
+    out.id = TYPE_HASH_SET;
+    out.pointer = base;
+
+    return out;
 }
 
-bool HashSet_isHashSet(const Set *self)
+bool HashSet_isHashSet(Set selfHandle)
 {
-    return Set_kind(self) == SET_KIND_HASH;
-}
-
-bool HashSet_addBytes(Set *self, const_any elem, bytes elemBytes)
-{
-    if(!HashSet_isHashSet(self) || !elem || elemBytes != Set_stride(self))
+    SetData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return false;
 
-    HashSet *hs = (HashSet*) self;
-    Collection *c = (Collection*) self;
-    ElementLayout layout = Set_layout(self);
+    return hashSetIsKind(self);
+}
+
+static bool hashSetAddBytesRaw(SetData *self, const_any elem, bytes elemBytes)
+{
+    if(!hashSetIsKind(self) || !elem || elemBytes != ElementLayout_stride(hsSet_layout(self)))
+        return false;
+
+    HashSetData *hs = (HashSetData*) self;
+    CollectionData *c = (CollectionData*) self;
+    ElementLayout layout = hsSet_layout(self);
     u32 cap = HsColl_capacity(c);
     u32 active = HsColl_activeCount(c);
     u32 tombs = Hs_tombstones(hs);
@@ -457,20 +519,20 @@ bool HashSet_addBytes(Set *self, const_any elem, bytes elemBytes)
 }
 
 ;;HOTCODE
-any HashSet_getBytes(const Set *self, const_any elem, bytes elemBytes)
+static any hashSetGetBytesRaw(const SetData *self, const_any elem, bytes elemBytes)
 {
-    if(!HashSet_isHashSet(self) || !elem || elemBytes != Set_stride(self))
+    if(!hashSetIsKind(self) || !elem || elemBytes != ElementLayout_stride(hsSet_layout(self)))
         return nullptr;
 
-    const HashSet *hs = (const HashSet*) self;
-    const Collection *c = (const Collection*) self;
+    const HashSetData *hs = (const HashSetData*) self;
+    const CollectionData *c = (const CollectionData*) self;
     u32 cap = HsColl_capacity(c);
     u8 *buf = HsColl_data(c);
 
     if(cap == 0 || !buf || HsColl_activeCount(c) == 0)
         return nullptr;
 
-    ElementLayout layout = Set_layout(self);
+    ElementLayout layout = hsSet_layout(self);
     bytes slotStride = Hs_slotStride(hs);
     bytes elemOffset = Hs_elemOffset(hs);
     u64 hash = ElementLayout_hash(layout, elem);
@@ -497,25 +559,25 @@ any HashSet_getBytes(const Set *self, const_any elem, bytes elemBytes)
 }
 
 ;;HOTCODE
-bool HashSet_containsBytes(const Set *self, const_any elem, bytes elemBytes)
+static bool hashSetContainsBytesRaw(const SetData *self, const_any elem, bytes elemBytes)
 {
-    return HashSet_getBytes(self, elem, elemBytes) != nullptr;
+    return hashSetGetBytesRaw(self, elem, elemBytes) != nullptr;
 }
 
-bool HashSet_removeBytes(Set *self, const_any elem, bytes elemBytes)
+static bool hashSetRemoveBytesRaw(SetData *self, const_any elem, bytes elemBytes)
 {
-    if(!HashSet_isHashSet(self) || !elem || elemBytes != Set_stride(self))
+    if(!hashSetIsKind(self) || !elem || elemBytes != ElementLayout_stride(hsSet_layout(self)))
         return false;
 
-    HashSet *hs = (HashSet*) self;
-    Collection *c = (Collection*) self;
+    HashSetData *hs = (HashSetData*) self;
+    CollectionData *c = (CollectionData*) self;
     u32 cap = HsColl_capacity(c);
     u8 *buf = HsColl_data(c);
 
     if(cap == 0 || !buf || HsColl_activeCount(c) == 0)
         return false;
 
-    ElementLayout layout = Set_layout(self);
+    ElementLayout layout = hsSet_layout(self);
     bytes slotStride = Hs_slotStride(hs);
     bytes elemOffset = Hs_elemOffset(hs);
     u64 hash = ElementLayout_hash(layout, elem);
@@ -545,13 +607,13 @@ bool HashSet_removeBytes(Set *self, const_any elem, bytes elemBytes)
     return false;
 }
 
-fn HashSet_clear(Set *self)
+static fn hashSetClearRaw(SetData *self)
 {
-    if(!HashSet_isHashSet(self))
+    if(!hashSetIsKind(self))
         return;
 
-    HashSet *hs = (HashSet*) self;
-    Collection *c = (Collection*) self;
+    HashSetData *hs = (HashSetData*) self;
+    CollectionData *c = (CollectionData*) self;
     u32 cap = HsColl_capacity(c);
     u8 *buf = HsColl_data(c);
 
@@ -562,17 +624,17 @@ fn HashSet_clear(Set *self)
     Hs_setTombstones(hs, 0);
 }
 
-bool HashSet_reserve(Set *self, bytes minCapacity)
+static bool hashSetReserveRaw(SetData *self, bytes minCapacity)
 {
-    if(!HashSet_isHashSet(self))
+    if(!hashSetIsKind(self))
         return false;
 
-    HashSet *hs = (HashSet*) self;
-    Collection *c = (Collection*) self;
+    HashSetData *hs = (HashSetData*) self;
+    CollectionData *c = (CollectionData*) self;
     bytes neededSlots = 0;
 
     if(ckd_mul(&neededSlots, minCapacity, (bytes) 4u))
-        return Collection_reportExhaustion(c, 0);
+        return collection_reportExhaustion(c, 0);
 
     neededSlots = (neededSlots + 2u) / 3u;
 
@@ -582,25 +644,25 @@ bool HashSet_reserve(Set *self, bytes minCapacity)
     return hashSetRehash(hs, neededSlots);
 }
 
-List *HashSet_toList(const Set *self)
+static List hashSetToListRaw(const SetData *self)
 {
-    if(!HashSet_isHashSet(self))
-        return nullptr;
+    if(!hashSetIsKind(self))
+        return List_zero();
 
-    const HashSet *hs = (const HashSet*) self;
-    const Collection *c = (const Collection*) self;
+    const HashSetData *hs = (const HashSetData*) self;
+    const CollectionData *c = (const CollectionData*) self;
     u32 active = HsColl_activeCount(c);
-    ElementLayout layout = Set_layout(self);
-    List *out = ArrayList_newLayout(layout, active < 4u ? 4u : active, Set_arena(self));
+    ElementLayout layout = hsSet_layout(self);
+    List out = ArrayList_newLayout(layout, active < 4u ? 4u : active, hsSet_arena(self));
 
-    if(!out)
-        return nullptr;
+    if(!out.pointer)
+        return List_zero();
 
     u32 cap = HsColl_capacity(c);
     u8 *buf = HsColl_data(c);
     bytes slotStride = Hs_slotStride(hs);
     bytes elemOffset = Hs_elemOffset(hs);
-    bytes stride = Set_stride(self);
+    bytes stride = ElementLayout_stride(hsSet_layout(self));
 
     for(u32 i = 0; i < cap; i++) {
         u8 *slot = hsSlotAt(buf, slotStride, i);
@@ -611,20 +673,20 @@ List *HashSet_toList(const Set *self)
         if(!List_addBytes(out, hsSlotElem(slot, elemOffset), stride)) {
             List_free(out);
 
-            return nullptr;
+            return List_zero();
         }
     }
 
     return out;
 }
 
-fn HashSet_forEach(Set *self, SetVisitFn visit, any userdata)
+static fn hashSetForEachRaw(SetData *self, SetVisitFn visit, any userdata)
 {
-    if(!HashSet_isHashSet(self) || !visit)
+    if(!hashSetIsKind(self) || !visit)
         return;
 
-    HashSet *hs = (HashSet*) self;
-    Collection *c = (Collection*) self;
+    HashSetData *hs = (HashSetData*) self;
+    CollectionData *c = (CollectionData*) self;
     u32 cap = HsColl_capacity(c);
     u8 *buf = HsColl_data(c);
     bytes slotStride = Hs_slotStride(hs);
@@ -642,20 +704,91 @@ fn HashSet_forEach(Set *self, SetVisitFn visit, any userdata)
     }
 }
 
-;;DECONSTRUCT
-fn HashSet_free(Set *self)
+static fn hashSetReleaseBackingRaw(SetData *self)
 {
-    if(!HashSet_isHashSet(self))
+    if(!hashSetIsKind(self))
         return;
 
-    MemoryArena *arena = Set_arena(self);
-    Collection *c = (Collection*) self;
+    MemoryArena *arena = hsSet_arena(self);
+    CollectionData *c = (CollectionData*) self;
     u8 *buf = HsColl_data(c);
 
     if(buf) {
         MemoryArena_free(arena, buf);
         HsColl_setData(c, nullptr);
     }
+}
 
-    MemoryArena_free(arena, self);
+bool HashSet_addBytes(Set selfHandle, const_any elem, bytes elemBytes)
+{
+    SetData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return false;
+
+    return hashSetAddBytesRaw(self, elem, elemBytes);
+}
+
+;;HOTCODE
+any HashSet_getBytes(Set selfHandle, const_any elem, bytes elemBytes)
+{
+    SetData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return nullptr;
+
+    return hashSetGetBytesRaw(self, elem, elemBytes);
+}
+
+;;HOTCODE
+bool HashSet_containsBytes(Set selfHandle, const_any elem, bytes elemBytes)
+{
+    SetData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return false;
+
+    return hashSetContainsBytesRaw(self, elem, elemBytes);
+}
+
+bool HashSet_removeBytes(Set selfHandle, const_any elem, bytes elemBytes)
+{
+    SetData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return false;
+
+    return hashSetRemoveBytesRaw(self, elem, elemBytes);
+}
+
+fn HashSet_clear(Set selfHandle)
+{
+    SetData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return;
+
+    hashSetClearRaw(self);
+}
+
+bool HashSet_reserve(Set selfHandle, bytes minCapacity)
+{
+    SetData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return false;
+
+    return hashSetReserveRaw(self, minCapacity);
+}
+
+List HashSet_toList(Set selfHandle)
+{
+    SetData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return List_zero();
+
+    return hashSetToListRaw(self);
+}
+
+fn HashSet_forEach(Set selfHandle, SetVisitFn visit, any userdata)
+{
+    SetData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return;
+
+    hashSetForEachRaw(self, visit, userdata);
 }

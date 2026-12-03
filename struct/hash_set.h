@@ -27,14 +27,14 @@
  * u32 tombstones   - number of DELETED slots currently occupying probe chains
  */
 ;;CLASSNAME("HashSet")
-typedef struct HashSet {
-    Set base;
+CLASS(HashSet) {
+    SetData base;
     bytes elemOffset;
     bytes slotStride;
     u32 tombstones;
-} HashSet;
+};
 
-Set *HashSet_newLayout(ElementLayout layout, bytes initialCapacity, MemoryArena *arena);
+Set HashSet_newLayout(ElementLayout layout, bytes initialCapacity, MemoryArena *arena);
 
 #define HashSet_ctor_1(T)             HashSet_newLayout(ElementLayout_of(T), HASH_SET_DEFAULT_CAPACITY, Re_arena())
 #define HashSet_ctor_2(T, cap)        HashSet_newLayout(ElementLayout_of(T), (cap), Re_arena())
@@ -43,16 +43,16 @@ Set *HashSet_newLayout(ElementLayout layout, bytes initialCapacity, MemoryArena 
 
 #define Set(...)                      HashSet(__VA_ARGS__)
 
-bool HashSet_isHashSet(const Set *self);
-bool HashSet_addBytes(Set *self, const_any elem, bytes elemBytes);
-bool HashSet_containsBytes(const Set *self, const_any elem, bytes elemBytes);
-any HashSet_getBytes(const Set *self, const_any elem, bytes elemBytes);
-bool HashSet_removeBytes(Set *self, const_any elem, bytes elemBytes);
-fn HashSet_clear(Set *self);
-bool HashSet_reserve(Set *self, bytes minCapacity);
-List *HashSet_toList(const Set *self);
-fn HashSet_forEach(Set *self, SetVisitFn visit, any userdata);
-fn HashSet_free(Set *self);
+bool HashSet_isHashSet(Set self);
+bool HashSet_addBytes(Set self, const_any elem, bytes elemBytes);
+bool HashSet_containsBytes(Set self, const_any elem, bytes elemBytes);
+any HashSet_getBytes(Set self, const_any elem, bytes elemBytes);
+bool HashSet_removeBytes(Set self, const_any elem, bytes elemBytes);
+fn HashSet_clear(Set self);
+bool HashSet_reserve(Set self, bytes minCapacity);
+List HashSet_toList(Set self);
+fn HashSet_forEach(Set self, SetVisitFn visit, any userdata);
+#define HashSet_free(obj) Set_free(obj)
 
 #define HashSet_add(set, val)         Set_add((set), (val))
 #define HashSet_contains(set, val)    Set_contains((set), (val))

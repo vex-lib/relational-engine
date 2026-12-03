@@ -48,34 +48,34 @@ _Static_assert(sizeof(LinkedHashSetNode) == 32u, "LinkedHashSetNode header must 
  * u32 tombstones            - tombstone count in pointer index
  */
 ;;CLASSNAME("LinkedHashSet")
-typedef struct LinkedHashSet {
-    Set base;
+CLASS(LinkedHashSet) {
+    SetData base;
     LinkedHashSetNode **table;
     LinkedHashSetNode *head;
     LinkedHashSetNode *tail;
     bytes nodeBytes;
     u32 tombstones;
-} LinkedHashSet;
+};
 
-Set *LinkedHashSet_newLayout(ElementLayout layout, bytes initialCapacity, MemoryArena *arena);
+Set LinkedHashSet_newLayout(ElementLayout layout, bytes initialCapacity, MemoryArena *arena);
 
 #define LinkedHashSet_ctor_1(T)             LinkedHashSet_newLayout(ElementLayout_of(T), LINKED_HASH_SET_DEFAULT_CAPACITY, Re_arena())
 #define LinkedHashSet_ctor_2(T, cap)        LinkedHashSet_newLayout(ElementLayout_of(T), (cap), Re_arena())
 #define LinkedHashSet_ctor_3(T, cap, arena) LinkedHashSet_newLayout(ElementLayout_of(T), (cap), (arena))
 #define LinkedHashSet(...)                  CONSTRUCTOR_DISPATCH(LinkedHashSet_ctor, __VA_ARGS__)
 
-bool LinkedHashSet_isLinkedHashSet(const Set *self);
-any LinkedHashSet_first(const Set *self);
-any LinkedHashSet_last(const Set *self);
+bool LinkedHashSet_isLinkedHashSet(Set self);
+any LinkedHashSet_first(Set self);
+any LinkedHashSet_last(Set self);
 
-bool LinkedHashSet_addBytes(Set *self, const_any elem, bytes elemBytes);
-bool LinkedHashSet_containsBytes(const Set *self, const_any elem, bytes elemBytes);
-any LinkedHashSet_getBytes(const Set *self, const_any elem, bytes elemBytes);
-bool LinkedHashSet_removeBytes(Set *self, const_any elem, bytes elemBytes);
-fn LinkedHashSet_clear(Set *self);
-bool LinkedHashSet_reserve(Set *self, bytes minCapacity);
-List *LinkedHashSet_toList(const Set *self);
-fn LinkedHashSet_forEach(Set *self, SetVisitFn visit, any userdata);
-fn LinkedHashSet_free(Set *self);
+bool LinkedHashSet_addBytes(Set self, const_any elem, bytes elemBytes);
+bool LinkedHashSet_containsBytes(Set self, const_any elem, bytes elemBytes);
+any LinkedHashSet_getBytes(Set self, const_any elem, bytes elemBytes);
+bool LinkedHashSet_removeBytes(Set self, const_any elem, bytes elemBytes);
+fn LinkedHashSet_clear(Set self);
+bool LinkedHashSet_reserve(Set self, bytes minCapacity);
+List LinkedHashSet_toList(Set self);
+fn LinkedHashSet_forEach(Set self, SetVisitFn visit, any userdata);
+#define LinkedHashSet_free(obj) Set_free(obj)
 
 #endif

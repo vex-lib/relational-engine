@@ -81,7 +81,7 @@
  */
 
 /** Find a row by folded name inside one bucket list. Null on a hole or a miss. */
-static VariableSlot *findRow(ChunkedList *list, string name) {
+static VariableSlot *findRow(ChunkedList list, string name) {
     u32 rows = ChunkedList_size(list);
 
     for (u32 i = 0; i < rows; i++) {
@@ -110,27 +110,27 @@ static inline fn VariableMiniMap_setCount(VariableMiniMap *map, u32 count)
     (*map).count = count;
 }
 ;;GETTER
-static inline ChunkedList *VariableMiniMap_bucketAt(const VariableMiniMap *map, u32 b)
+static inline ChunkedList VariableMiniMap_bucketAt(const VariableMiniMap *map, u32 b)
 {
     return (*map).buckets[b];
 }
 ;;SETTER
-static inline fn VariableMiniMap_setBucketAt(VariableMiniMap *map, u32 b, ChunkedList *l)
+static inline fn VariableMiniMap_setBucketAt(VariableMiniMap *map, u32 b, ChunkedList l)
 {
     (*map).buckets[b] = l;
 }
 
 /** Mint a bucket's list on first use: one root slot, 16-row leaves. */
-static ChunkedList *ensureBucket(VariableMiniMap *map, u32 bucket) {
-    ChunkedList *list = VariableMiniMap_bucketAt(map, bucket);
+static ChunkedList ensureBucket(VariableMiniMap *map, u32 bucket) {
+    ChunkedList list = VariableMiniMap_bucketAt(map, bucket);
 
-    if (list) 
+    if (list.pointer) 
         return list;
 
-    list = (ChunkedList*) RadixList(VariableSlot, VARIABLE_MINI_ROOT_INIT, VARIABLE_MINI_LEAF_ROWS);
+    list = ChunkedList_of(RadixList(VariableSlot, VARIABLE_MINI_ROOT_INIT, VARIABLE_MINI_LEAF_ROWS));
 
-    if (!list) 
-        return nullptr;
+    if (!list.pointer) 
+        return ChunkedList_zero();
 
     VariableMiniMap_setBucketAt(map, bucket, list);
 
@@ -155,12 +155,12 @@ fn VariableMiniMap_shutdown(VariableMiniMap *map) {
         return;
 
     for (u32 b = 0u; b < VARIABLE_MINI_BUCKETS; b++) {
-        ChunkedList *list = VariableMiniMap_bucketAt(map, b);
+        ChunkedList list = VariableMiniMap_bucketAt(map, b);
 
-        if (list) 
+        if (list.pointer) 
             ChunkedList_free(list);
 
-        VariableMiniMap_setBucketAt(map, b, nullptr);
+        VariableMiniMap_setBucketAt(map, b, ChunkedList_zero());
     }
 
     VariableMiniMap_setCount(map, 0u);
@@ -208,9 +208,9 @@ bool VariableMiniMap_add(VariableMiniMap *map, string name, pointer pointer) {
     if (bucket < 0) 
         return false;
 
-    ChunkedList *list = ensureBucket(map, (u32) bucket);
+    ChunkedList list = ensureBucket(map, (u32) bucket);
 
-    if (!list) 
+    if (!list.pointer) 
         return false;
 
     VariableSlot *row = findRow(list, name);
@@ -248,9 +248,9 @@ pointer VariableMiniMap_get(const VariableMiniMap *map, string name) {
     if (bucket < 0) 
         return 0u;
 
-    ChunkedList *list = VariableMiniMap_bucketAt(map, (u32) bucket);
+    ChunkedList list = VariableMiniMap_bucketAt(map, (u32) bucket);
 
-    if (!list) 
+    if (!list.pointer) 
         return 0u;
 
     VariableSlot *row = findRow(list, name);
@@ -275,9 +275,9 @@ bool VariableMiniMap_contains(const VariableMiniMap *map, string name) {
     if (bucket < 0) 
         return false;
 
-    ChunkedList *list = VariableMiniMap_bucketAt(map, (u32) bucket);
+    ChunkedList list = VariableMiniMap_bucketAt(map, (u32) bucket);
 
-    return list && findRow(list, name) != nullptr;
+    return list.pointer && findRow(list, name) != nullptr;
 }
 
 fn VariableMiniMap_forEach(VariableMiniMap *map, VariableMiniMapVisitFn fn, any userdata) {
@@ -285,9 +285,9 @@ fn VariableMiniMap_forEach(VariableMiniMap *map, VariableMiniMapVisitFn fn, any 
         return;
 
     for (u32 b = 0u; b < VARIABLE_MINI_BUCKETS; b++) {
-        ChunkedList *list = VariableMiniMap_bucketAt(map, b);
+        ChunkedList list = VariableMiniMap_bucketAt(map, b);
 
-        if (!list) 
+        if (!list.pointer) 
             continue;
 
         u32 rows = ChunkedList_size(list);

@@ -115,156 +115,246 @@
  */
 
 ;;SETTER
-static inline fn ArrColl_setTypeId(Collection *c, u64 typeId)
+static inline fn ArrColl_setTypeId(CollectionData *c, u64 typeId)
 {
     (*c).typeId = typeId;
 }
 
 ;;GETTER
-static inline u32 ArrColl_activeCount(const Collection *c)
+static inline u32 ArrColl_activeCount(const CollectionData *c)
 {
     return (*c).activeCount;
 }
 
 ;;SETTER
-static inline fn ArrColl_setActiveCount(Collection *c, u32 count)
+static inline fn ArrColl_setActiveCount(CollectionData *c, u32 count)
 {
     (*c).activeCount = count;
 }
 
 ;;SETTER
-static inline fn ArrColl_setElementClass(Collection *c, u32 cls)
+static inline fn ArrColl_setElementClass(CollectionData *c, u32 cls)
 {
     (*c).elementClass = cls;
 }
 
 ;;SETTER
-static inline fn ArrColl_setStride(Collection *c, u32 stride)
+static inline fn ArrColl_setStride(CollectionData *c, u32 stride)
 {
     (*c).stride = stride;
 }
 
 ;;SETTER
-static inline fn ArrColl_setCapacity(Collection *c, u32 cap)
+static inline fn ArrColl_setCapacity(CollectionData *c, u32 cap)
 {
     (*c).capacity = cap;
 }
 
 ;;SETTER
-static inline fn ArrColl_setHead(Collection *c, u32 head)
+static inline fn ArrColl_setHead(CollectionData *c, u32 head)
 {
     (*c).head = head;
 }
 
 ;;SETTER
-static inline fn ArrColl_setExhaustionCount(Collection *c, u64 count)
+static inline fn ArrColl_setExhaustionCount(CollectionData *c, u64 count)
 {
     (*c).exhaustionCount = count;
 }
 
 ;;SETTER
-static inline fn ArrColl_setExhaustionReported(Collection *c, bool rep)
+static inline fn ArrColl_setExhaustionReported(CollectionData *c, bool rep)
 {
     (*c).exhaustionReported = rep;
 }
 
 ;;GETTER
-static inline u8 *ArrColl_data(const Collection *c)
+static inline u8 *ArrColl_data(const CollectionData *c)
 {
     return (*c).data;
 }
 
 ;;SETTER
-static inline fn ArrColl_setData(Collection *c, u8 *data)
+static inline fn ArrColl_setData(CollectionData *c, u8 *data)
 {
     (*c).data = data;
 }
 
+;;GETTER
+static inline CollectionData *Arr_base(ArrayData *self)
+{
+    return &(*self).base;
+}
+
+;;GETTER
+static inline const CollectionData *Arr_baseConst(const ArrayData *self)
+{
+    return &(*self).base;
+}
+
+;;GETTER
+static inline MemoryArena *Arr_arena(const ArrayData *self)
+{
+    return (*self).arena;
+}
+
+;;GETTER
+static inline ElementLayout Arr_layout(const ArrayData *self)
+{
+    return (*self).layout;
+}
+
+;;GETTER
+static inline CollectionData *Arr2_base(Array2DData *self)
+{
+    return &(*self).base;
+}
+
+;;GETTER
+static inline MemoryArena *Arr2_arena(const Array2DData *self)
+{
+    return (*self).arena;
+}
+
+;;GETTER
+static inline ElementLayout Arr2_layout(const Array2DData *self)
+{
+    return (*self).layout;
+}
+
+;;GETTER
+static inline bytes Arr2_width(const Array2DData *self)
+{
+    return (*self).width;
+}
+
+;;GETTER
+static inline bytes Arr2_height(const Array2DData *self)
+{
+    return (*self).height;
+}
+
+;;GETTER
+static inline CollectionData *Arr3_base(Array3DData *self)
+{
+    return &(*self).base;
+}
+
+;;GETTER
+static inline MemoryArena *Arr3_arena(const Array3DData *self)
+{
+    return (*self).arena;
+}
+
+;;GETTER
+static inline ElementLayout Arr3_layout(const Array3DData *self)
+{
+    return (*self).layout;
+}
+
+;;GETTER
+static inline bytes Arr3_width(const Array3DData *self)
+{
+    return (*self).width;
+}
+
+;;GETTER
+static inline bytes Arr3_height(const Array3DData *self)
+{
+    return (*self).height;
+}
+
+;;GETTER
+static inline bytes Arr3_depth(const Array3DData *self)
+{
+    return (*self).depth;
+}
+
 ;;SETTER
-static inline fn Array_setArena(Array *self, MemoryArena *arena)
+static inline fn Array_setArena(ArrayData *self, MemoryArena *arena)
 {
     (*self).arena = arena;
 }
 
 ;;SETTER
-static inline fn Array_setLayout(Array *self, ElementLayout layout)
+static inline fn Array_setLayout(ArrayData *self, ElementLayout layout)
 {
     (*self).layout = layout;
 }
 
 ;;GETTER
-static inline ElementLayout Array_layoutField(const Array *self)
+static inline ElementLayout Array_layoutField(const ArrayData *self)
 {
     return (*self).layout;
 }
 
 ;;SETTER
-static inline fn Array2D_setArena(Array2D *self, MemoryArena *arena)
+static inline fn Array2D_setArena(Array2DData *self, MemoryArena *arena)
 {
     (*self).arena = arena;
 }
 
 ;;SETTER
-static inline fn Array2D_setLayout(Array2D *self, ElementLayout layout)
+static inline fn Array2D_setLayout(Array2DData *self, ElementLayout layout)
 {
     (*self).layout = layout;
 }
 
 ;;GETTER
-static inline ElementLayout Array2D_layoutField(const Array2D *self)
+static inline ElementLayout Array2D_layoutField(const Array2DData *self)
 {
     return (*self).layout;
 }
 
 ;;SETTER
-static inline fn Array2D_setWidth(Array2D *self, bytes width)
+static inline fn Array2D_setWidth(Array2DData *self, bytes width)
 {
     (*self).width = width;
 }
 
 ;;SETTER
-static inline fn Array2D_setHeight(Array2D *self, bytes height)
+static inline fn Array2D_setHeight(Array2DData *self, bytes height)
 {
     (*self).height = height;
 }
 
 ;;SETTER
-static inline fn Array3D_setArena(Array3D *self, MemoryArena *arena)
+static inline fn Array3D_setArena(Array3DData *self, MemoryArena *arena)
 {
     (*self).arena = arena;
 }
 
 ;;SETTER
-static inline fn Array3D_setLayout(Array3D *self, ElementLayout layout)
+static inline fn Array3D_setLayout(Array3DData *self, ElementLayout layout)
 {
     (*self).layout = layout;
 }
 
 ;;GETTER
-static inline ElementLayout Array3D_layoutField(const Array3D *self)
+static inline ElementLayout Array3D_layoutField(const Array3DData *self)
 {
     return (*self).layout;
 }
 
 ;;SETTER
-static inline fn Array3D_setWidth(Array3D *self, bytes width)
+static inline fn Array3D_setWidth(Array3DData *self, bytes width)
 {
     (*self).width = width;
 }
 
 ;;SETTER
-static inline fn Array3D_setHeight(Array3D *self, bytes height)
+static inline fn Array3D_setHeight(Array3DData *self, bytes height)
 {
     (*self).height = height;
 }
 
 ;;SETTER
-static inline fn Array3D_setDepth(Array3D *self, bytes depth)
+static inline fn Array3D_setDepth(Array3DData *self, bytes depth)
 {
     (*self).depth = depth;
 }
 
-static fn initCollection(Collection *c, u64 typeId, u32 elementClass, bytes stride, bytes count, u8 *data)
+static fn initCollection(CollectionData *c, u64 typeId, u32 elementClass, bytes stride, bytes count, u8 *data)
 {
     ArrColl_setTypeId(c, typeId);
     ArrColl_setActiveCount(c, (u32) count);
@@ -396,7 +486,7 @@ fn Array_freeRawIn(MemoryArena *arena, any ptr)
 }
 
 ;;CONSTRUCTOR
-Array *Array_newLayout(ElementLayout layout, bytes length, MemoryArena *arena)
+Array Array_newLayout(ElementLayout layout, bytes length, MemoryArena *arena)
 {
     if(!ElementLayout_isValid(layout)) {
         THROW("Array: invalid layout for '%s' (stride=%zu, align=%zu)",
@@ -404,26 +494,26 @@ Array *Array_newLayout(ElementLayout layout, bytes length, MemoryArena *arena)
               ElementLayout_stride(layout),
               ElementLayout_alignment(layout));
 
-        return nullptr;
+        return Array_zero();
     }
 
     if(length > (bytes) UINT32_MAX || ElementLayout_stride(layout) > (bytes) UINT32_MAX) {
         (discard) Struct_reportConstructionExhaustion("Array", length);
 
-        return nullptr;
+        return Array_zero();
     }
 
     MemoryArena *targetArena = arena ? arena : Re_arena();
 
     if(!targetArena)
-        return nullptr;
+        return Array_zero();
 
-    Array *array = (Array*) MemoryArena_alloc(targetArena, TYPE_ARRAY, sizeof(Array));
+    ArrayData *array = (ArrayData*) Memory_alloc(TYPE_ARRAY, targetArena, sizeof(ArrayData));
 
     if(!array) {
-        (discard) Struct_reportConstructionExhaustion("Array", sizeof(Array));
+        (discard) Struct_reportConstructionExhaustion("Array", sizeof(ArrayData));
 
-        return nullptr;
+        return Array_zero();
     }
 
     u8 *data = nullptr;
@@ -436,65 +526,69 @@ Array *Array_newLayout(ElementLayout layout, bytes length, MemoryArena *arena)
             (discard) Struct_reportConstructionExhaustion("Array", SIZE_MAX);
             (discard) MemoryArena_free(targetArena, array);
 
-            return nullptr;
+            return Array_zero();
         }
 
-        data = (u8*) MemoryArena_alloc(targetArena, TYPE_ARRAY, byteCount);
+        data = (u8*) Memory_alloc(TYPE_ARRAY, targetArena, byteCount);
 
         if(!data) {
             (discard) Struct_reportConstructionExhaustion("Array", byteCount);
             (discard) MemoryArena_free(targetArena, array);
 
-            return nullptr;
+            return Array_zero();
         }
 
         memset(data, 0, byteCount);
     }
 
-    initCollection((Collection*) array, TYPE_ARRAY, 0, stride, length, data);
+    initCollection((CollectionData*) array, TYPE_ARRAY, 0, stride, length, data);
     Array_setArena(array, targetArena);
     Array_setLayout(array, layout);
 
-    return array;
+    Array out;
+    out.id = TYPE_ARRAY;
+    out.pointer = array;
+
+    return out;
 }
 
 ;;CONSTRUCTOR
-Array *Array_2(u32 elementClass, bytes length)
+Array Array_2(u32 elementClass, bytes length)
 {
     bytes stride = Stride_get(elementClass);
     ElementLayout layout = ElementLayout_make(stride, 0, "ArrayElement");
-    Array *array = Array_newLayout(layout, length, Re_arena());
+    Array array = Array_newLayout(layout, length, Re_arena());
 
-    if(array)
-        ArrColl_setElementClass((Collection*) array, elementClass);
+    if(array.pointer)
+        ArrColl_setElementClass((CollectionData*) array.pointer, elementClass);
 
     return array;
 }
 
 ;;DECONSTRUCT
-fn Array_free(Array *array)
+fn Array_releaseBacking(Array array)
 {
-    if(!array)
+    ArrayData *x = array.pointer;
+    if(!x || x == FREED)
         return;
 
-    MemoryArena *arena = Array_arena(array);
-    u8 *data = ArrColl_data((const Collection*) array);
+    MemoryArena *arena = Arr_arena(x);
+    u8 *data = ArrColl_data(Arr_base(x));
 
     if(data) {
-        ArrColl_setData((Collection*) array, nullptr);
+        ArrColl_setData(Arr_base(x), nullptr);
         (discard) MemoryArena_free(arena, data);
     }
-
-    (discard) MemoryArena_free(arena, array);
 }
 
 ;;HOTCODE
-any Array_get(const Array *array, bytes index)
+any Array_get(Array array, bytes index)
 {
-    if(!array)
+    ArrayData *x = array.pointer;
+    if(!x || x == FREED)
         return nullptr;
 
-    const Collection *c = (const Collection*) array;
+    const CollectionData *c = Arr_baseConst(x);
 
     if(index >= (bytes) ArrColl_activeCount(c))
         return nullptr;
@@ -506,24 +600,25 @@ any Array_get(const Array *array, bytes index)
 
     bytes offset = 0;
 
-    if(ckd_mul(&offset, index, Array_stride(array)))
+    if(ckd_mul(&offset, index, ElementLayout_stride(Arr_layout(x))))
         return nullptr;
 
     return data + offset;
 }
 
-bool Array_copyOut(const Array *array, bytes index, any dest, bytes elemBytes, string typeName)
+bool Array_copyOut(Array array, bytes index, any dest, bytes elemBytes, string typeName)
 {
-    if(!array || !dest)
+    ArrayData *x = array.pointer;
+    if(!x || x == FREED || !dest)
         return false;
 
-    bytes stride = Array_stride(array);
+    bytes stride = ElementLayout_stride(Arr_layout(x));
 
     if(elemBytes != stride) {
         THROW("Array_getAs: size mismatch for '%s' (%zu bytes) on Array<%s> (%zu bytes)",
               typeName ? typeName : "unknown",
               elemBytes,
-              Array_typeName(array),
+              ElementLayout_typeName(Arr_layout(x)),
               stride);
 
         return false;
@@ -539,17 +634,18 @@ bool Array_copyOut(const Array *array, bytes index, any dest, bytes elemBytes, s
     return true;
 }
 
-bool Array_setBytes(Array *array, bytes index, const_any src, bytes elemBytes)
+bool Array_setBytes(Array array, bytes index, const_any src, bytes elemBytes)
 {
-    if(!array || !src)
+    ArrayData *x = array.pointer;
+    if(!x || x == FREED || !src)
         return false;
 
-    bytes stride = Array_stride(array);
+    bytes stride = ElementLayout_stride(Arr_layout(x));
 
     if(elemBytes != stride) {
         THROW("Array_set: value width %zu does not match Array<%s> stride %zu",
               elemBytes,
-              Array_typeName(array),
+              ElementLayout_typeName(Arr_layout(x)),
               stride);
 
         return false;
@@ -565,32 +661,34 @@ bool Array_setBytes(Array *array, bytes index, const_any src, bytes elemBytes)
     return true;
 }
 
-bool Array_setPtr(Array *array, bytes index, const_any src)
+bool Array_setPtr(Array array, bytes index, const_any src)
 {
-    if(!array || !src)
+    ArrayData *x = array.pointer;
+    if(!x || x == FREED || !src)
         return false;
 
-    return Array_setBytes(array, index, src, Array_stride(array));
+    return Array_setBytes(array, index, src, ElementLayout_stride(Arr_layout(x)));
 }
 
-bool Array_fillBytes(Array *array, const_any src, bytes elemBytes)
+bool Array_fillBytes(Array array, const_any src, bytes elemBytes)
 {
-    if(!array || !src)
+    ArrayData *x = array.pointer;
+    if(!x || x == FREED || !src)
         return false;
 
-    bytes stride = Array_stride(array);
+    bytes stride = ElementLayout_stride(Arr_layout(x));
 
     if(elemBytes != stride) {
         THROW("Array_fill: value width %zu does not match Array<%s> stride %zu",
               elemBytes,
-              Array_typeName(array),
+              ElementLayout_typeName(Arr_layout(x)),
               stride);
 
         return false;
     }
 
-    bytes count = Array_count(array);
-    u8 *data = ArrColl_data((const Collection*) array);
+    bytes count = (bytes) ArrColl_activeCount(Arr_base(x));
+    u8 *data = ArrColl_data(Arr_base(x));
 
     if(!data)
         return count == 0;
@@ -602,15 +700,16 @@ bool Array_fillBytes(Array *array, const_any src, bytes elemBytes)
 }
 
 ;;CHECKER
-TryValue Array_getTry(const Array *array, bytes index)
+TryValue Array_getTry(Array array, bytes index)
 {
-    if(!array) {
+    ArrayData *x = array.pointer;
+    if(!x || x == FREED) {
         THROW("array getTry: null array");
 
         return TryValue_error(TRY_NULL_ARG);
     }
 
-    bytes activeCount = Array_count(array);
+    bytes activeCount = (bytes) ArrColl_activeCount(Arr_base(x));
 
     if(index >= activeCount) {
         THROW("array getTry: index %zu out of range (count %zu)", index, activeCount);
@@ -618,94 +717,100 @@ TryValue Array_getTry(const Array *array, bytes index)
         return TryValue_error(TRY_BOUNDS);
     }
 
-    return TryValue_ok(Collection_readSlot((Collection*) array, index));
+    return TryValue_ok(Collection_readSlot(Collection_of(array), index));
 }
 
-u8 *Array_slot(Array *array, bytes index)
+u8 *Array_slot(Array array, bytes index)
 {
     return (u8*) Array_get(array, index);
 }
 
-bool Array_isEmpty(const Array *array)
+bool Array_isEmpty(Array array)
 {
     return Array_count(array) == 0;
 }
 
-bytes Array_count(const Array *array)
+bytes Array_count(Array array)
 {
-    if(!array)
+    ArrayData *x = array.pointer;
+    if(!x || x == FREED)
         return 0;
 
-    return (bytes) ArrColl_activeCount((const Collection*) array);
+    return (bytes) ArrColl_activeCount(Arr_base(x));
 }
 
-bytes Array_size(const Array *array)
+bytes Array_size(Array array)
 {
     return Array_count(array);
 }
 
-bytes Array_length(const Array *array)
+bytes Array_length(Array array)
 {
     return Array_count(array);
 }
 
-bytes Array_capacity(const Array *array)
+bytes Array_capacity(Array array)
 {
     return Array_count(array);
 }
 
-u32 Array_elementClassId(const Array *array)
+u32 Array_elementClassId(Array array)
 {
-    return Collection_elementClassId((Collection*) array);
+    return Collection_elementClassId(Collection_of(array));
 }
 
-bytes Array_stride(const Array *array)
+bytes Array_stride(Array array)
 {
-    if(!array)
+    ArrayData *x = array.pointer;
+    if(!x || x == FREED)
         return 0;
 
-    return ElementLayout_stride(Array_layoutField(array));
+    return ElementLayout_stride(Array_layoutField(x));
 }
 
-bytes Array_alignment(const Array *array)
+bytes Array_alignment(Array array)
 {
-    if(!array)
+    ArrayData *x = array.pointer;
+    if(!x || x == FREED)
         return 0;
 
-    return ElementLayout_alignment(Array_layoutField(array));
+    return ElementLayout_alignment(Array_layoutField(x));
 }
 
-string Array_typeName(const Array *array)
+string Array_typeName(Array array)
 {
-    if(!array)
+    ArrayData *x = array.pointer;
+    if(!x || x == FREED)
         return "nullptr";
 
-    return ElementLayout_typeName(Array_layoutField(array));
+    return ElementLayout_typeName(Array_layoutField(x));
 }
 
-u8 *Array_data(const Array *array)
+u8 *Array_data(Array array)
 {
-    if(!array)
+    ArrayData *x = array.pointer;
+    if(!x || x == FREED)
         return nullptr;
 
-    return ArrColl_data((const Collection*) array);
+    return ArrColl_data(Arr_base(x));
 }
 
-u8 *Array_dataBuffer(const Array *array)
+u8 *Array_dataBuffer(Array array)
 {
     return Array_data(array);
 }
 
 ;;GETTER
-MemoryArena *Array_arena(const Array *array)
+MemoryArena *Array_arena(Array array)
 {
-    if(!array)
+    ArrayData *x = array.pointer;
+    if(!x || x == FREED)
         return nullptr;
 
-    return (*array).arena;
+    return Arr_arena(x);
 }
 
-fn Array_toString(const Array *self, utf8 *dest, bytes cap, bool *outTruncated)
+fn Array_toString(Array self, utf8 *dest, bytes cap, bool *outTruncated)
 {
     if(!dest || cap == 0) {
         if(outTruncated)
@@ -714,7 +819,8 @@ fn Array_toString(const Array *self, utf8 *dest, bytes cap, bool *outTruncated)
         return;
     }
 
-    if(!self) {
+    ArrayData *x = self.pointer;
+    if(!x || x == FREED) {
         formatWrite(dest, cap, outTruncated, snprintf(dest, cap, "Array(nullptr)"));
 
         return;
@@ -724,7 +830,7 @@ fn Array_toString(const Array *self, utf8 *dest, bytes cap, bool *outTruncated)
                 snprintf(dest, cap, "Array<%s>(length=%zu)", Array_typeName(self), Array_count(self)));
 }
 
-fn Array_toStringStruct(const Array *self, utf8 *dest, bytes cap, bool *outTruncated)
+fn Array_toStringStruct(Array self, utf8 *dest, bytes cap, bool *outTruncated)
 {
     if(!dest || cap == 0) {
         if(outTruncated)
@@ -733,7 +839,8 @@ fn Array_toStringStruct(const Array *self, utf8 *dest, bytes cap, bool *outTrunc
         return;
     }
 
-    if(!self) {
+    ArrayData *x = self.pointer;
+    if(!x || x == FREED) {
         formatWrite(dest, cap, outTruncated, snprintf(dest, cap, "Array{nullptr}"));
 
         return;
@@ -745,7 +852,7 @@ fn Array_toStringStruct(const Array *self, utf8 *dest, bytes cap, bool *outTrunc
 }
 
 ;;CONSTRUCTOR
-Array2D *Array2D_newLayout(ElementLayout layout, bytes width, bytes height, MemoryArena *arena)
+Array2D Array2D_newLayout(ElementLayout layout, bytes width, bytes height, MemoryArena *arena)
 {
     if(!ElementLayout_isValid(layout)) {
         THROW("Array2D: invalid layout for '%s' (stride=%zu, align=%zu)",
@@ -753,31 +860,31 @@ Array2D *Array2D_newLayout(ElementLayout layout, bytes width, bytes height, Memo
               ElementLayout_stride(layout),
               ElementLayout_alignment(layout));
 
-        return nullptr;
+        return Array2D_zero();
     }
 
     if(width == 0 || height == 0)
-        return nullptr;
+        return Array2D_zero();
 
     bytes totalCells = 0;
 
     if(ckd_mul(&totalCells, width, height) || totalCells > (bytes) UINT32_MAX) {
         (discard) Struct_reportConstructionExhaustion("Array2D", SIZE_MAX);
 
-        return nullptr;
+        return Array2D_zero();
     }
 
     MemoryArena *targetArena = arena ? arena : Re_arena();
 
     if(!targetArena)
-        return nullptr;
+        return Array2D_zero();
 
-    Array2D *self = (Array2D*) MemoryArena_alloc(targetArena, TYPE_ARRAY_2D, sizeof(Array2D));
+    Array2DData *self = (Array2DData*) Memory_alloc(TYPE_ARRAY_2D, targetArena, sizeof(Array2DData));
 
     if(!self) {
-        (discard) Struct_reportConstructionExhaustion("Array2D", sizeof(Array2D));
+        (discard) Struct_reportConstructionExhaustion("Array2D", sizeof(Array2DData));
 
-        return nullptr;
+        return Array2D_zero();
     }
 
     u8 *data = nullptr;
@@ -790,81 +897,86 @@ Array2D *Array2D_newLayout(ElementLayout layout, bytes width, bytes height, Memo
             (discard) Struct_reportConstructionExhaustion("Array2D", SIZE_MAX);
             (discard) MemoryArena_free(targetArena, self);
 
-            return nullptr;
+            return Array2D_zero();
         }
 
-        data = (u8*) MemoryArena_alloc(targetArena, TYPE_ARRAY_2D, byteCount);
+        data = (u8*) Memory_alloc(TYPE_ARRAY_2D, targetArena, byteCount);
 
         if(!data) {
             (discard) Struct_reportConstructionExhaustion("Array2D", byteCount);
             (discard) MemoryArena_free(targetArena, self);
 
-            return nullptr;
+            return Array2D_zero();
         }
 
         memset(data, 0, byteCount);
     }
 
-    initCollection((Collection*) self, TYPE_ARRAY_2D, 0, stride, totalCells, data);
+    initCollection((CollectionData*) self, TYPE_ARRAY_2D, 0, stride, totalCells, data);
     Array2D_setArena(self, targetArena);
     Array2D_setLayout(self, layout);
     Array2D_setWidth(self, width);
     Array2D_setHeight(self, height);
 
-    return self;
+    Array2D out;
+    out.id = TYPE_ARRAY_2D;
+    out.pointer = self;
+
+    return out;
 }
 
 ;;DECONSTRUCT
-fn Array2D_free(Array2D *self)
+fn Array2D_releaseBacking(Array2D self)
 {
-    if(!self)
+    Array2DData *x = self.pointer;
+    if(!x || x == FREED)
         return;
 
-    MemoryArena *arena = Array2D_arena(self);
-    u8 *data = ArrColl_data((const Collection*) self);
+    MemoryArena *arena = Arr2_arena(x);
+    u8 *data = ArrColl_data(Arr2_base(x));
 
     if(data) {
-        ArrColl_setData((Collection*) self, nullptr);
+        ArrColl_setData(Arr2_base(x), nullptr);
         (discard) MemoryArena_free(arena, data);
     }
-
-    (discard) MemoryArena_free(arena, self);
 }
 
 ;;HOTCODE
-any Array2D_get(const Array2D *self, bytes x, bytes y)
+any Array2D_get(Array2D self, bytes x, bytes y)
 {
-    if(!self)
+    Array2DData *d = self.pointer;
+    if(!d || d == FREED)
         return nullptr;
 
-    bytes w = Array2D_width(self);
-    bytes h = Array2D_height(self);
+    bytes w = Arr2_width(d);
+    bytes h = Arr2_height(d);
 
     if(x >= w || y >= h)
         return nullptr;
 
-    u8 *data = ArrColl_data((const Collection*) self);
+    u8 *data = ArrColl_data(Arr2_base(d));
 
     if(!data)
         return nullptr;
 
     bytes index = (y * w) + x;
 
-    return data + (index * Array2D_stride(self));
+    return data + (index * ElementLayout_stride(Arr2_layout(d)));
 }
 
-bool Array2D_copyOut(const Array2D *self, bytes x, bytes y, any dest, bytes elemBytes, string typeName)
+bool Array2D_copyOut(Array2D self, bytes x, bytes y, any dest, bytes elemBytes, string typeName)
 {
-    if(!self || !dest)
+    Array2DData *d = self.pointer;
+    if(!d || d == FREED || !dest)
         return false;
 
-    bytes stride = Array2D_stride(self);
+    bytes stride = ElementLayout_stride(Arr2_layout(d));
 
     if(elemBytes != stride) {
         THROW("Array2D_getAs: size mismatch for '%s' (%zu bytes) on Array2D<%s> (%zu bytes)",
               typeName ? typeName : "unknown",
               elemBytes,
-              Array2D_typeName(self),
+              ElementLayout_typeName(Arr2_layout(d)),
               stride);
 
         return false;
@@ -880,17 +992,18 @@ bool Array2D_copyOut(const Array2D *self, bytes x, bytes y, any dest, bytes elem
     return true;
 }
 
-bool Array2D_setBytes(Array2D *self, bytes x, bytes y, const_any src, bytes elemBytes)
+bool Array2D_setBytes(Array2D self, bytes x, bytes y, const_any src, bytes elemBytes)
 {
-    if(!self || !src)
+    Array2DData *d = self.pointer;
+    if(!d || d == FREED || !src)
         return false;
 
-    bytes stride = Array2D_stride(self);
+    bytes stride = ElementLayout_stride(Arr2_layout(d));
 
     if(elemBytes != stride) {
         THROW("Array2D_set: value width %zu does not match Array2D<%s> stride %zu",
               elemBytes,
-              Array2D_typeName(self),
+              ElementLayout_typeName(Arr2_layout(d)),
               stride);
 
         return false;
@@ -906,24 +1019,25 @@ bool Array2D_setBytes(Array2D *self, bytes x, bytes y, const_any src, bytes elem
     return true;
 }
 
-bool Array2D_fillBytes(Array2D *self, const_any src, bytes elemBytes)
+bool Array2D_fillBytes(Array2D self, const_any src, bytes elemBytes)
 {
-    if(!self || !src)
+    Array2DData *d = self.pointer;
+    if(!d || d == FREED || !src)
         return false;
 
-    bytes stride = Array2D_stride(self);
+    bytes stride = ElementLayout_stride(Arr2_layout(d));
 
     if(elemBytes != stride) {
         THROW("Array2D_fill: value width %zu does not match Array2D<%s> stride %zu",
               elemBytes,
-              Array2D_typeName(self),
+              ElementLayout_typeName(Arr2_layout(d)),
               stride);
 
         return false;
     }
 
-    bytes count = Array2D_count(self);
-    u8 *data = ArrColl_data((const Collection*) self);
+    bytes count = Arr2_width(d) * Arr2_height(d);
+    u8 *data = ArrColl_data(Arr2_base(d));
 
     if(!data)
         return count == 0;
@@ -935,65 +1049,72 @@ bool Array2D_fillBytes(Array2D *self, const_any src, bytes elemBytes)
 }
 
 ;;GETTER
-bytes Array2D_width(const Array2D *self)
+bytes Array2D_width(Array2D self)
 {
-    if(!self)
+    Array2DData *x = self.pointer;
+    if(!x || x == FREED)
         return 0;
 
-    return (*self).width;
+    return Arr2_width(x);
 }
 
 ;;GETTER
-bytes Array2D_height(const Array2D *self)
+bytes Array2D_height(Array2D self)
 {
-    if(!self)
+    Array2DData *x = self.pointer;
+    if(!x || x == FREED)
         return 0;
 
-    return (*self).height;
+    return Arr2_height(x);
 }
 
-bytes Array2D_count(const Array2D *self)
+bytes Array2D_count(Array2D self)
 {
-    if(!self)
+    Array2DData *x = self.pointer;
+    if(!x || x == FREED)
         return 0;
 
-    return Array2D_width(self) * Array2D_height(self);
+    return Arr2_width(x) * Arr2_height(x);
 }
 
-bytes Array2D_stride(const Array2D *self)
+bytes Array2D_stride(Array2D self)
 {
-    if(!self)
+    Array2DData *x = self.pointer;
+    if(!x || x == FREED)
         return 0;
 
-    return ElementLayout_stride(Array2D_layoutField(self));
+    return ElementLayout_stride(Array2D_layoutField(x));
 }
 
-string Array2D_typeName(const Array2D *self)
+string Array2D_typeName(Array2D self)
 {
-    if(!self)
+    Array2DData *x = self.pointer;
+    if(!x || x == FREED)
         return "nullptr";
 
-    return ElementLayout_typeName(Array2D_layoutField(self));
+    return ElementLayout_typeName(Array2D_layoutField(x));
 }
 
-u8 *Array2D_data(const Array2D *self)
+u8 *Array2D_data(Array2D self)
 {
-    if(!self)
+    Array2DData *x = self.pointer;
+    if(!x || x == FREED)
         return nullptr;
 
-    return ArrColl_data((const Collection*) self);
+    return ArrColl_data(Arr2_base(x));
 }
 
 ;;GETTER
-MemoryArena *Array2D_arena(const Array2D *self)
+MemoryArena *Array2D_arena(Array2D self)
 {
-    if(!self)
+    Array2DData *x = self.pointer;
+    if(!x || x == FREED)
         return nullptr;
 
-    return (*self).arena;
+    return Arr2_arena(x);
 }
 
-fn Array2D_toString(const Array2D *self, utf8 *dest, bytes cap, bool *outTruncated)
+fn Array2D_toString(Array2D self, utf8 *dest, bytes cap, bool *outTruncated)
 {
     if(!dest || cap == 0) {
         if(outTruncated)
@@ -1002,7 +1123,8 @@ fn Array2D_toString(const Array2D *self, utf8 *dest, bytes cap, bool *outTruncat
         return;
     }
 
-    if(!self) {
+    Array2DData *x = self.pointer;
+    if(!x || x == FREED) {
         formatWrite(dest, cap, outTruncated, snprintf(dest, cap, "Array2D(nullptr)"));
 
         return;
@@ -1013,7 +1135,7 @@ fn Array2D_toString(const Array2D *self, utf8 *dest, bytes cap, bool *outTruncat
                          Array2D_typeName(self), Array2D_width(self), Array2D_height(self)));
 }
 
-fn Array2D_toStringStruct(const Array2D *self, utf8 *dest, bytes cap, bool *outTruncated)
+fn Array2D_toStringStruct(Array2D self, utf8 *dest, bytes cap, bool *outTruncated)
 {
     if(!dest || cap == 0) {
         if(outTruncated)
@@ -1022,7 +1144,8 @@ fn Array2D_toStringStruct(const Array2D *self, utf8 *dest, bytes cap, bool *outT
         return;
     }
 
-    if(!self) {
+    Array2DData *x = self.pointer;
+    if(!x || x == FREED) {
         formatWrite(dest, cap, outTruncated, snprintf(dest, cap, "Array2D{nullptr}"));
 
         return;
@@ -1034,7 +1157,7 @@ fn Array2D_toStringStruct(const Array2D *self, utf8 *dest, bytes cap, bool *outT
 }
 
 ;;CONSTRUCTOR
-Array3D *Array3D_newLayout(ElementLayout layout, bytes width, bytes height, bytes depth, MemoryArena *arena)
+Array3D Array3D_newLayout(ElementLayout layout, bytes width, bytes height, bytes depth, MemoryArena *arena)
 {
     if(!ElementLayout_isValid(layout)) {
         THROW("Array3D: invalid layout for '%s' (stride=%zu, align=%zu)",
@@ -1042,11 +1165,11 @@ Array3D *Array3D_newLayout(ElementLayout layout, bytes width, bytes height, byte
               ElementLayout_stride(layout),
               ElementLayout_alignment(layout));
 
-        return nullptr;
+        return Array3D_zero();
     }
 
     if(width == 0 || height == 0 || depth == 0)
-        return nullptr;
+        return Array3D_zero();
 
     bytes sliceCells = 0;
     bytes totalCells = 0;
@@ -1056,20 +1179,20 @@ Array3D *Array3D_newLayout(ElementLayout layout, bytes width, bytes height, byte
        || totalCells > (bytes) UINT32_MAX) {
         (discard) Struct_reportConstructionExhaustion("Array3D", SIZE_MAX);
 
-        return nullptr;
+        return Array3D_zero();
     }
 
     MemoryArena *targetArena = arena ? arena : Re_arena();
 
     if(!targetArena)
-        return nullptr;
+        return Array3D_zero();
 
-    Array3D *self = (Array3D*) MemoryArena_alloc(targetArena, TYPE_ARRAY_3D, sizeof(Array3D));
+    Array3DData *self = (Array3DData*) Memory_alloc(TYPE_ARRAY_3D, targetArena, sizeof(Array3DData));
 
     if(!self) {
-        (discard) Struct_reportConstructionExhaustion("Array3D", sizeof(Array3D));
+        (discard) Struct_reportConstructionExhaustion("Array3D", sizeof(Array3DData));
 
-        return nullptr;
+        return Array3D_zero();
     }
 
     u8 *data = nullptr;
@@ -1082,83 +1205,88 @@ Array3D *Array3D_newLayout(ElementLayout layout, bytes width, bytes height, byte
             (discard) Struct_reportConstructionExhaustion("Array3D", SIZE_MAX);
             (discard) MemoryArena_free(targetArena, self);
 
-            return nullptr;
+            return Array3D_zero();
         }
 
-        data = (u8*) MemoryArena_alloc(targetArena, TYPE_ARRAY_3D, byteCount);
+        data = (u8*) Memory_alloc(TYPE_ARRAY_3D, targetArena, byteCount);
 
         if(!data) {
             (discard) Struct_reportConstructionExhaustion("Array3D", byteCount);
             (discard) MemoryArena_free(targetArena, self);
 
-            return nullptr;
+            return Array3D_zero();
         }
 
         memset(data, 0, byteCount);
     }
 
-    initCollection((Collection*) self, TYPE_ARRAY_3D, 0, stride, totalCells, data);
+    initCollection((CollectionData*) self, TYPE_ARRAY_3D, 0, stride, totalCells, data);
     Array3D_setArena(self, targetArena);
     Array3D_setLayout(self, layout);
     Array3D_setWidth(self, width);
     Array3D_setHeight(self, height);
     Array3D_setDepth(self, depth);
 
-    return self;
+    Array3D out;
+    out.id = TYPE_ARRAY_3D;
+    out.pointer = self;
+
+    return out;
 }
 
 ;;DECONSTRUCT
-fn Array3D_free(Array3D *self)
+fn Array3D_releaseBacking(Array3D self)
 {
-    if(!self)
+    Array3DData *x = self.pointer;
+    if(!x || x == FREED)
         return;
 
-    MemoryArena *arena = Array3D_arena(self);
-    u8 *data = ArrColl_data((const Collection*) self);
+    MemoryArena *arena = Arr3_arena(x);
+    u8 *data = ArrColl_data(Arr3_base(x));
 
     if(data) {
-        ArrColl_setData((Collection*) self, nullptr);
+        ArrColl_setData(Arr3_base(x), nullptr);
         (discard) MemoryArena_free(arena, data);
     }
-
-    (discard) MemoryArena_free(arena, self);
 }
 
 ;;HOTCODE
-any Array3D_get(const Array3D *self, bytes x, bytes y, bytes z)
+any Array3D_get(Array3D self, bytes x, bytes y, bytes z)
 {
-    if(!self)
+    Array3DData *d3 = self.pointer;
+    if(!d3 || d3 == FREED)
         return nullptr;
 
-    bytes w = Array3D_width(self);
-    bytes h = Array3D_height(self);
-    bytes d = Array3D_depth(self);
+    bytes w = Arr3_width(d3);
+    bytes h = Arr3_height(d3);
+    bytes d = Arr3_depth(d3);
 
     if(x >= w || y >= h || z >= d)
         return nullptr;
 
-    u8 *data = ArrColl_data((const Collection*) self);
+    u8 *data = ArrColl_data(Arr3_base(d3));
 
     if(!data)
         return nullptr;
 
     bytes index = (((z * h) + y) * w) + x;
 
-    return data + (index * Array3D_stride(self));
+    return data + (index * ElementLayout_stride(Arr3_layout(d3)));
 }
 
-bool Array3D_copyOut(const Array3D *self, bytes x, bytes y, bytes z, any dest, bytes elemBytes, string typeName)
+bool Array3D_copyOut(Array3D self, bytes x, bytes y, bytes z, any dest, bytes elemBytes, string typeName)
 {
-    if(!self || !dest)
+    Array3DData *d3 = self.pointer;
+    if(!d3 || d3 == FREED || !dest)
         return false;
 
-    bytes stride = Array3D_stride(self);
+    bytes stride = ElementLayout_stride(Arr3_layout(d3));
 
     if(elemBytes != stride) {
         THROW("Array3D_getAs: size mismatch for '%s' (%zu bytes) on Array3D<%s> (%zu bytes)",
               typeName ? typeName : "unknown",
               elemBytes,
-              Array3D_typeName(self),
+              ElementLayout_typeName(Arr3_layout(d3)),
               stride);
 
         return false;
@@ -1174,17 +1302,18 @@ bool Array3D_copyOut(const Array3D *self, bytes x, bytes y, bytes z, any dest, b
     return true;
 }
 
-bool Array3D_setBytes(Array3D *self, bytes x, bytes y, bytes z, const_any src, bytes elemBytes)
+bool Array3D_setBytes(Array3D self, bytes x, bytes y, bytes z, const_any src, bytes elemBytes)
 {
-    if(!self || !src)
+    Array3DData *d3 = self.pointer;
+    if(!d3 || d3 == FREED || !src)
         return false;
 
-    bytes stride = Array3D_stride(self);
+    bytes stride = ElementLayout_stride(Arr3_layout(d3));
 
     if(elemBytes != stride) {
         THROW("Array3D_set: value width %zu does not match Array3D<%s> stride %zu",
               elemBytes,
-              Array3D_typeName(self),
+              ElementLayout_typeName(Arr3_layout(d3)),
               stride);
 
         return false;
@@ -1200,24 +1329,25 @@ bool Array3D_setBytes(Array3D *self, bytes x, bytes y, bytes z, const_any src, b
     return true;
 }
 
-bool Array3D_fillBytes(Array3D *self, const_any src, bytes elemBytes)
+bool Array3D_fillBytes(Array3D self, const_any src, bytes elemBytes)
 {
-    if(!self || !src)
+    Array3DData *d3 = self.pointer;
+    if(!d3 || d3 == FREED || !src)
         return false;
 
-    bytes stride = Array3D_stride(self);
+    bytes stride = ElementLayout_stride(Arr3_layout(d3));
 
     if(elemBytes != stride) {
         THROW("Array3D_fill: value width %zu does not match Array3D<%s> stride %zu",
               elemBytes,
-              Array3D_typeName(self),
+              ElementLayout_typeName(Arr3_layout(d3)),
               stride);
 
         return false;
     }
 
-    bytes count = Array3D_count(self);
-    u8 *data = ArrColl_data((const Collection*) self);
+    bytes count = Arr3_width(d3) * Arr3_height(d3) * Arr3_depth(d3);
+    u8 *data = ArrColl_data(Arr3_base(d3));
 
     if(!data)
         return count == 0;
@@ -1229,74 +1359,82 @@ bool Array3D_fillBytes(Array3D *self, const_any src, bytes elemBytes)
 }
 
 ;;GETTER
-bytes Array3D_width(const Array3D *self)
+bytes Array3D_width(Array3D self)
 {
-    if(!self)
+    Array3DData *x = self.pointer;
+    if(!x || x == FREED)
         return 0;
 
-    return (*self).width;
+    return Arr3_width(x);
 }
 
 ;;GETTER
-bytes Array3D_height(const Array3D *self)
+bytes Array3D_height(Array3D self)
 {
-    if(!self)
+    Array3DData *x = self.pointer;
+    if(!x || x == FREED)
         return 0;
 
-    return (*self).height;
+    return Arr3_height(x);
 }
 
 ;;GETTER
-bytes Array3D_depth(const Array3D *self)
+bytes Array3D_depth(Array3D self)
 {
-    if(!self)
+    Array3DData *x = self.pointer;
+    if(!x || x == FREED)
         return 0;
 
-    return (*self).depth;
+    return Arr3_depth(x);
 }
 
-bytes Array3D_count(const Array3D *self)
+bytes Array3D_count(Array3D self)
 {
-    if(!self)
+    Array3DData *x = self.pointer;
+    if(!x || x == FREED)
         return 0;
 
-    return Array3D_width(self) * Array3D_height(self) * Array3D_depth(self);
+    return Arr3_width(x) * Arr3_height(x) * Arr3_depth(x);
 }
 
-bytes Array3D_stride(const Array3D *self)
+bytes Array3D_stride(Array3D self)
 {
-    if(!self)
+    Array3DData *x = self.pointer;
+    if(!x || x == FREED)
         return 0;
 
-    return ElementLayout_stride(Array3D_layoutField(self));
+    return ElementLayout_stride(Array3D_layoutField(x));
 }
 
-string Array3D_typeName(const Array3D *self)
+string Array3D_typeName(Array3D self)
 {
-    if(!self)
+    Array3DData *x = self.pointer;
+    if(!x || x == FREED)
         return "nullptr";
 
-    return ElementLayout_typeName(Array3D_layoutField(self));
+    return ElementLayout_typeName(Array3D_layoutField(x));
 }
 
-u8 *Array3D_data(const Array3D *self)
+u8 *Array3D_data(Array3D self)
 {
-    if(!self)
+    Array3DData *x = self.pointer;
+    if(!x || x == FREED)
         return nullptr;
 
-    return ArrColl_data((const Collection*) self);
+    return ArrColl_data(Arr3_base(x));
 }
 
 ;;GETTER
-MemoryArena *Array3D_arena(const Array3D *self)
+MemoryArena *Array3D_arena(Array3D self)
 {
-    if(!self)
+    Array3DData *x = self.pointer;
+    if(!x || x == FREED)
         return nullptr;
 
-    return (*self).arena;
+    return Arr3_arena(x);
 }
 
-fn Array3D_toString(const Array3D *self, utf8 *dest, bytes cap, bool *outTruncated)
+fn Array3D_toString(Array3D self, utf8 *dest, bytes cap, bool *outTruncated)
 {
     if(!dest || cap == 0) {
         if(outTruncated)
@@ -1305,7 +1443,8 @@ fn Array3D_toString(const Array3D *self, utf8 *dest, bytes cap, bool *outTruncat
         return;
     }
 
-    if(!self) {
+    Array3DData *x = self.pointer;
+    if(!x || x == FREED) {
         formatWrite(dest, cap, outTruncated, snprintf(dest, cap, "Array3D(nullptr)"));
 
         return;
@@ -1317,7 +1456,7 @@ fn Array3D_toString(const Array3D *self, utf8 *dest, bytes cap, bool *outTruncat
                          Array3D_height(self), Array3D_depth(self)));
 }
 
-fn Array3D_toStringStruct(const Array3D *self, utf8 *dest, bytes cap, bool *outTruncated)
+fn Array3D_toStringStruct(Array3D self, utf8 *dest, bytes cap, bool *outTruncated)
 {
     if(!dest || cap == 0) {
         if(outTruncated)
@@ -1326,7 +1465,8 @@ fn Array3D_toStringStruct(const Array3D *self, utf8 *dest, bytes cap, bool *outT
         return;
     }
 
-    if(!self) {
+    Array3DData *x = self.pointer;
+    if(!x || x == FREED) {
         formatWrite(dest, cap, outTruncated, snprintf(dest, cap, "Array3D{nullptr}"));
 
         return;

@@ -63,16 +63,24 @@ _Static_assert(sizeof(StackNode) == 32u, "StackNode header must be 32 bytes");
  * StackNode *topNode    - top node for LinkedStack (nullptr on ArrayStack)
  */
 ;;CLASSNAME("Stack")
-typedef struct Stack {
-    Collection collection;
+CLASS(Stack) {
+    CollectionData base;
     StackKind kind;
     MemoryArena *arena;
     ElementLayout layout;
     StackNode *topNode;
-} Stack;
+};
 
-Stack *ArrayStack_newLayout(ElementLayout layout, bytes initialCapacity, MemoryArena *arena);
-Stack *LinkedStack_newLayout(ElementLayout layout, MemoryArena *arena);
+static inline Stack Stack_zero()
+{
+    Stack s;
+    s.id = 0;
+    s.pointer = nullptr;
+    return s;
+}
+
+Stack ArrayStack_newLayout(ElementLayout layout, bytes initialCapacity, MemoryArena *arena);
+Stack LinkedStack_newLayout(ElementLayout layout, MemoryArena *arena);
 
 #define ArrayStack_ctor_1(T)             ArrayStack_newLayout(ElementLayout_of(T), ARRAY_STACK_DEFAULT_CAPACITY, Re_arena())
 #define ArrayStack_ctor_2(T, cap)        ArrayStack_newLayout(ElementLayout_of(T), (cap), Re_arena())
@@ -85,39 +93,43 @@ Stack *LinkedStack_newLayout(ElementLayout layout, MemoryArena *arena);
 
 #define Stack(...)                       ArrayStack(__VA_ARGS__)
 
-bool ArrayStack_isArrayStack(const Stack *self);
-bool LinkedStack_isLinkedStack(const Stack *self);
+bool ArrayStack_isArrayStack(Stack self);
+bool LinkedStack_isLinkedStack(Stack self);
 
-bool Stack_pushBytes(Stack *self, const_any elem, bytes elemBytes);
-TryValue Stack_pushBytesTry(Stack *self, const_any elem, bytes elemBytes);
-any Stack_emplace(Stack *self);
-any Stack_peek(const Stack *self);
-bool Stack_peekCopyOut(const Stack *self, any dest, bytes elemBytes, string typeName);
-bool Stack_pop(Stack *self);
-bool Stack_popCopyOut(Stack *self, any dest, bytes elemBytes, string typeName);
-any Stack_get(const Stack *self, bytes index);
-bool Stack_copyOut(const Stack *self, bytes index, any dest, bytes elemBytes, string typeName);
-fn Stack_clear(Stack *self);
-bool Stack_reserve(Stack *self, bytes minCapacity);
-fn Stack_free(Stack *self);
+bool Stack_pushBytes(Stack self, const_any elem, bytes elemBytes);
+TryValue Stack_pushBytesTry(Stack self, const_any elem, bytes elemBytes);
+any Stack_emplace(Stack self);
+any Stack_peek(Stack self);
+bool Stack_peekCopyOut(Stack self, any dest, bytes elemBytes, string typeName);
+bool Stack_pop(Stack self);
+bool Stack_popCopyOut(Stack self, any dest, bytes elemBytes, string typeName);
+any Stack_get(Stack self, bytes index);
+bool Stack_copyOut(Stack self, bytes index, any dest, bytes elemBytes, string typeName);
+fn Stack_clear(Stack self);
+bool Stack_reserve(Stack self, bytes minCapacity);
+fn Stack_releaseBacking(Stack self);
+#define Stack_free(obj) ({ \
+    Stack_releaseBacking(obj); \
+    Object_free(obj); \
+})
 
-bytes Stack_count(const Stack *self);
-bytes Stack_size(const Stack *self);
-bytes Stack_length(const Stack *self);
-bytes Stack_capacity(const Stack *self);
-bool Stack_isEmpty(const Stack *self);
-bytes Stack_stride(const Stack *self);
-string Stack_typeName(const Stack *self);
-StackKind Stack_kind(const Stack *self);
-string Stack_kindName(const Stack *self);
-MemoryArena *Stack_arena(const Stack *self);
-ElementLayout Stack_layout(const Stack *self);
+bytes Stack_count(Stack self);
+bytes Stack_size(Stack self);
+bytes Stack_length(Stack self);
+bytes Stack_capacity(Stack self);
+bool Stack_isEmpty(Stack self);
+bytes Stack_stride(Stack self);
+string Stack_typeName(Stack self);
+StackKind Stack_kind(Stack self);
+string Stack_kindName(Stack self);
+MemoryArena *Stack_arena(Stack self);
+ElementLayout Stack_layout(Stack self);
 
 ;;TEST
-u64 Stack_exhaustionCount(const Stack *self);
+u64 Stack_exhaustionCount(Stack self);
 
-fn Stack_toString(const Stack *self, utf8 *dest, bytes cap, bool *outTruncated);
-fn Stack_toStringStruct(const Stack *self, utf8 *dest, bytes cap, bool *outTruncated);
+fn Stack_toString(Stack self, utf8 *dest, bytes cap, bool *outTruncated);
+fn Stack_toStringStruct(Stack self, utf8 *dest, bytes cap, bool *outTruncated);
 
 #define Stack_push(stack, val)                                               \
     ({                                                                       \

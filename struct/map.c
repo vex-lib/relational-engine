@@ -344,117 +344,151 @@ fn MapOps_setDestroy(MapOps *ops, MapDestroyFn fnPtr)
 }
 
 ;;SETTER
-static inline fn Map_setOps(Map *self, const MapOps *ops)
+static inline fn Map_setOps(MapData *self, const MapOps *ops)
 {
     (*self).ops = ops;
 }
 
 ;;SETTER
-static inline fn Map_setArena(Map *self, MemoryArena *arena)
+static inline fn Map_setArena(MapData *self, MemoryArena *arena)
 {
     (*self).arena = arena;
 }
 
 ;;SETTER
-static inline fn Map_setKeyLayout(Map *self, ElementLayout layout)
+static inline fn Map_setKeyLayout(MapData *self, ElementLayout layout)
 {
     (*self).keyLayout = layout;
 }
 
 ;;SETTER
-static inline fn Map_setValLayout(Map *self, ElementLayout layout)
+static inline fn Map_setValLayout(MapData *self, ElementLayout layout)
 {
     (*self).valLayout = layout;
 }
 
 ;;SETTER
-static inline fn MapColl_setTypeId(Collection *c, u64 typeId)
+static inline fn MapColl_setTypeId(CollectionData *c, u64 typeId)
 {
     (*c).typeId = typeId;
 }
 
 ;;SETTER
-static inline fn MapColl_setActiveCount(Collection *c, u32 count)
+static inline fn MapColl_setActiveCount(CollectionData *c, u32 count)
 {
     (*c).activeCount = count;
 }
 
 ;;SETTER
-static inline fn MapColl_setElementClass(Collection *c, u32 cls)
+static inline fn MapColl_setElementClass(CollectionData *c, u32 cls)
 {
     (*c).elementClass = cls;
 }
 
 ;;SETTER
-static inline fn MapColl_setStride(Collection *c, u32 stride)
+static inline fn MapColl_setStride(CollectionData *c, u32 stride)
 {
     (*c).stride = stride;
 }
 
 ;;SETTER
-static inline fn MapColl_setCapacity(Collection *c, u32 cap)
+static inline fn MapColl_setCapacity(CollectionData *c, u32 cap)
 {
     (*c).capacity = cap;
 }
 
 ;;SETTER
-static inline fn MapColl_setHead(Collection *c, u32 head)
+static inline fn MapColl_setHead(CollectionData *c, u32 head)
 {
     (*c).head = head;
 }
 
 ;;SETTER
-static inline fn MapColl_setData(Collection *c, u8 *data)
+static inline fn MapColl_setData(CollectionData *c, u8 *data)
 {
     (*c).data = data;
 }
 
 ;;SETTER
-static inline fn MapColl_setExhaustionCount(Collection *c, u64 count)
+static inline fn MapColl_setExhaustionCount(CollectionData *c, u64 count)
 {
     (*c).exhaustionCount = count;
 }
 
 ;;SETTER
-static inline fn MapColl_setExhaustionReported(Collection *c, bool rep)
+static inline fn MapColl_setExhaustionReported(CollectionData *c, bool rep)
 {
     (*c).exhaustionReported = rep;
 }
 
 ;;GETTER
-const MapOps *Map_ops(const Map *self)
+static inline CollectionData *mapData_base(MapData *x)
 {
-    if(!self)
+    return &(*x).base;
+}
+
+;;GETTER
+static inline const MapOps *mapData_ops(const MapData *x)
+{
+    return (*x).ops;
+}
+
+;;GETTER
+static inline MemoryArena *mapData_arena(const MapData *x)
+{
+    return (*x).arena;
+}
+
+;;GETTER
+static inline ElementLayout mapData_keyLayout(const MapData *x)
+{
+    return (*x).keyLayout;
+}
+
+;;GETTER
+static inline ElementLayout mapData_valLayout(const MapData *x)
+{
+    return (*x).valLayout;
+}
+
+;;GETTER
+const MapOps *Map_ops(Map selfHandle)
+{
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return nullptr;
 
-    return (*self).ops;
+    return mapData_ops(self);
 }
 
 ;;GETTER
-MemoryArena *Map_arena(const Map *self)
+MemoryArena *Map_arena(Map selfHandle)
 {
-    if(!self)
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return nullptr;
 
-    return (*self).arena;
+    return mapData_arena(self);
 }
 
 ;;GETTER
-ElementLayout Map_keyLayout(const Map *self)
+ElementLayout Map_keyLayout(Map selfHandle)
 {
-    if(!self)
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return ElementLayout_make(0, 0, nullptr);
 
-    return (*self).keyLayout;
+    return mapData_keyLayout(self);
 }
 
 ;;GETTER
-ElementLayout Map_valLayout(const Map *self)
+ElementLayout Map_valLayout(Map selfHandle)
 {
-    if(!self)
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return ElementLayout_make(0, 0, nullptr);
 
-    return (*self).valLayout;
+    return mapData_valLayout(self);
 }
 
 static fn formatWrite(utf8 *dest, bytes cap, bool *outTruncated, i32 needed)
@@ -467,7 +501,7 @@ static fn formatWrite(utf8 *dest, bytes cap, bool *outTruncated, i32 needed)
 }
 
 ;;CONSTRUCTOR
-bool Map_initBase(Map *self, u64 typeId, const MapOps *ops,
+bool Map_initBase(MapData *self, u64 typeId, const MapOps *ops,
                   ElementLayout keyLayout, ElementLayout valLayout, MemoryArena *arena)
 {
     if(!self || !ops)
@@ -486,7 +520,7 @@ bool Map_initBase(Map *self, u64 typeId, const MapOps *ops,
     if(!targetArena)
         return false;
 
-    Collection *c = (Collection*) self;
+    CollectionData *c = mapData_base(self);
     MapColl_setTypeId(c, typeId);
     MapColl_setActiveCount(c, 0);
     MapColl_setElementClass(c, 0);
@@ -505,26 +539,30 @@ bool Map_initBase(Map *self, u64 typeId, const MapOps *ops,
     return true;
 }
 
-bool Map_putBytes(Map *self, const_any key, bytes keyBytes, const_any val, bytes valBytes)
+bool Map_putBytes(Map selfHandle, const_any key, bytes keyBytes, const_any val, bytes valBytes)
 {
-    if(!self || !key || !val)
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED || !key || !val)
         return false;
 
-    if(keyBytes != Map_keyStride(self)) {
+    bytes kStride = ElementLayout_stride(mapData_keyLayout(self));
+    bytes vStride = ElementLayout_stride(mapData_valLayout(self));
+
+    if(keyBytes != kStride) {
         THROW("Map_put: key width %zu does not match key '%s' stride %zu",
-              keyBytes, Map_keyTypeName(self), Map_keyStride(self));
+              keyBytes, ElementLayout_typeName(mapData_keyLayout(self)), kStride);
 
         return false;
     }
 
-    if(valBytes != Map_valStride(self)) {
+    if(valBytes != vStride) {
         THROW("Map_put: value width %zu does not match value '%s' stride %zu",
-              valBytes, Map_valTypeName(self), Map_valStride(self));
+              valBytes, ElementLayout_typeName(mapData_valLayout(self)), vStride);
 
         return false;
     }
 
-    MapPutBytesFn putFn = MapOps_putBytes(Map_ops(self));
+    MapPutBytesFn putFn = MapOps_putBytes(mapData_ops(self));
 
     if(!putFn)
         return false;
@@ -532,22 +570,25 @@ bool Map_putBytes(Map *self, const_any key, bytes keyBytes, const_any val, bytes
     return putFn(self, key, keyBytes, val, valBytes);
 }
 
-any Map_emplaceBytes(Map *self, const_any key, bytes keyBytes, bool *outInserted)
+any Map_emplaceBytes(Map selfHandle, const_any key, bytes keyBytes, bool *outInserted)
 {
     if(outInserted)
         *outInserted = false;
 
-    if(!self || !key)
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED || !key)
         return nullptr;
 
-    if(keyBytes != Map_keyStride(self)) {
+    bytes kStride = ElementLayout_stride(mapData_keyLayout(self));
+
+    if(keyBytes != kStride) {
         THROW("Map_emplace: key width %zu does not match key '%s' stride %zu",
-              keyBytes, Map_keyTypeName(self), Map_keyStride(self));
+              keyBytes, ElementLayout_typeName(mapData_keyLayout(self)), kStride);
 
         return nullptr;
     }
 
-    MapEmplaceBytesFn emplaceFn = MapOps_emplaceBytes(Map_ops(self));
+    MapEmplaceBytesFn emplaceFn = MapOps_emplaceBytes(mapData_ops(self));
 
     if(!emplaceFn)
         return nullptr;
@@ -556,19 +597,22 @@ any Map_emplaceBytes(Map *self, const_any key, bytes keyBytes, bool *outInserted
 }
 
 ;;HOTCODE
-any Map_getBytes(const Map *self, const_any key, bytes keyBytes)
+any Map_getBytes(Map selfHandle, const_any key, bytes keyBytes)
 {
-    if(!self || !key)
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED || !key)
         return nullptr;
 
-    if(keyBytes != Map_keyStride(self)) {
+    bytes kStride = ElementLayout_stride(mapData_keyLayout(self));
+
+    if(keyBytes != kStride) {
         THROW("Map_get: key width %zu does not match key '%s' stride %zu",
-              keyBytes, Map_keyTypeName(self), Map_keyStride(self));
+              keyBytes, ElementLayout_typeName(mapData_keyLayout(self)), kStride);
 
         return nullptr;
     }
 
-    MapGetBytesFn getFn = MapOps_getBytes(Map_ops(self));
+    MapGetBytesFn getFn = MapOps_getBytes(mapData_ops(self));
 
     if(!getFn)
         return nullptr;
@@ -576,23 +620,26 @@ any Map_getBytes(const Map *self, const_any key, bytes keyBytes)
     return getFn(self, key, keyBytes);
 }
 
-bool Map_copyOut(const Map *self, const_any key, bytes keyBytes,
+bool Map_copyOut(Map selfHandle, const_any key, bytes keyBytes,
                  any dest, bytes valBytes, string valTypeName)
 {
-    if(!self || !key || !dest)
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED || !key || !dest)
         return false;
 
-    if(valBytes != Map_valStride(self)) {
+    bytes vStride = ElementLayout_stride(mapData_valLayout(self));
+
+    if(valBytes != vStride) {
         THROW("Map_getAs: value width %zu for '%s' does not match map value '%s' stride %zu",
               valBytes,
               valTypeName ? valTypeName : "unknown",
-              Map_valTypeName(self),
-              Map_valStride(self));
+              ElementLayout_typeName(mapData_valLayout(self)),
+              vStride);
 
         return false;
     }
 
-    any slot = Map_getBytes(self, key, keyBytes);
+    any slot = Map_getBytes(selfHandle, key, keyBytes);
 
     if(!slot)
         return false;
@@ -602,19 +649,22 @@ bool Map_copyOut(const Map *self, const_any key, bytes keyBytes,
     return true;
 }
 
-bool Map_containsKeyBytes(const Map *self, const_any key, bytes keyBytes)
+bool Map_containsKeyBytes(Map selfHandle, const_any key, bytes keyBytes)
 {
-    if(!self || !key)
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED || !key)
         return false;
 
-    if(keyBytes != Map_keyStride(self)) {
+    bytes kStride = ElementLayout_stride(mapData_keyLayout(self));
+
+    if(keyBytes != kStride) {
         THROW("Map_containsKey: key width %zu does not match key '%s' stride %zu",
-              keyBytes, Map_keyTypeName(self), Map_keyStride(self));
+              keyBytes, ElementLayout_typeName(mapData_keyLayout(self)), kStride);
 
         return false;
     }
 
-    MapContainsBytesFn containsFn = MapOps_containsBytes(Map_ops(self));
+    MapContainsBytesFn containsFn = MapOps_containsBytes(mapData_ops(self));
 
     if(!containsFn)
         return false;
@@ -622,19 +672,22 @@ bool Map_containsKeyBytes(const Map *self, const_any key, bytes keyBytes)
     return containsFn(self, key, keyBytes);
 }
 
-bool Map_removeBytes(Map *self, const_any key, bytes keyBytes)
+bool Map_removeBytes(Map selfHandle, const_any key, bytes keyBytes)
 {
-    if(!self || !key)
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED || !key)
         return false;
 
-    if(keyBytes != Map_keyStride(self)) {
+    bytes kStride = ElementLayout_stride(mapData_keyLayout(self));
+
+    if(keyBytes != kStride) {
         THROW("Map_remove: key width %zu does not match key '%s' stride %zu",
-              keyBytes, Map_keyTypeName(self), Map_keyStride(self));
+              keyBytes, ElementLayout_typeName(mapData_keyLayout(self)), kStride);
 
         return false;
     }
 
-    MapRemoveBytesFn removeFn = MapOps_removeBytes(Map_ops(self));
+    MapRemoveBytesFn removeFn = MapOps_removeBytes(mapData_ops(self));
 
     if(!removeFn)
         return false;
@@ -642,23 +695,25 @@ bool Map_removeBytes(Map *self, const_any key, bytes keyBytes)
     return removeFn(self, key, keyBytes);
 }
 
-fn Map_clear(Map *self)
+fn Map_clear(Map selfHandle)
 {
-    if(!self)
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return;
 
-    MapClearFn clearFn = MapOps_clear(Map_ops(self));
+    MapClearFn clearFn = MapOps_clear(mapData_ops(self));
 
     if(clearFn)
         clearFn(self);
 }
 
-bool Map_reserve(Map *self, bytes minCapacity)
+bool Map_reserve(Map selfHandle, bytes minCapacity)
 {
-    if(!self)
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return false;
 
-    MapReserveFn reserveFn = MapOps_reserve(Map_ops(self));
+    MapReserveFn reserveFn = MapOps_reserve(mapData_ops(self));
 
     if(!reserveFn)
         return false;
@@ -666,61 +721,66 @@ bool Map_reserve(Map *self, bytes minCapacity)
     return reserveFn(self, minCapacity);
 }
 
-List *Map_keys(const Map *self)
+List Map_keys(Map selfHandle)
 {
-    if(!self)
-        return nullptr;
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return List_zero();
 
-    MapKeysFn keysFn = MapOps_keys(Map_ops(self));
+    MapKeysFn keysFn = MapOps_keys(mapData_ops(self));
 
     if(!keysFn)
-        return nullptr;
+        return List_zero();
 
     return keysFn(self);
 }
 
-List *Map_values(const Map *self)
+List Map_values(Map selfHandle)
 {
-    if(!self)
-        return nullptr;
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return List_zero();
 
-    MapValuesFn valuesFn = MapOps_values(Map_ops(self));
+    MapValuesFn valuesFn = MapOps_values(mapData_ops(self));
 
     if(!valuesFn)
-        return nullptr;
+        return List_zero();
 
     return valuesFn(self);
 }
 
-fn Map_forEach(Map *self, MapVisitFn visit, any userdata)
+fn Map_forEach(Map selfHandle, MapVisitFn visit, any userdata)
 {
-    if(!self || !visit)
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED || !visit)
         return;
 
-    MapForEachFn forEachFn = MapOps_forEach(Map_ops(self));
+    MapForEachFn forEachFn = MapOps_forEach(mapData_ops(self));
 
     if(forEachFn)
         forEachFn(self, visit, userdata);
 }
 
 ;;DECONSTRUCT
-fn Map_free(Map *self)
+fn Map_releaseBacking(Map selfHandle)
 {
-    if(!self)
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return;
 
-    MapDestroyFn destroyFn = MapOps_destroy(Map_ops(self));
+    MapDestroyFn destroyFn = MapOps_destroy(mapData_ops(self));
 
     if(destroyFn)
         destroyFn(self);
 }
 
-bytes Map_count(const Map *self)
+bytes Map_count(Map selfHandle)
 {
-    if(!self)
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return 0;
 
-    MapCountFn countFn = MapOps_count(Map_ops(self));
+    MapCountFn countFn = MapOps_count(mapData_ops(self));
 
     if(!countFn)
         return 0;
@@ -728,17 +788,18 @@ bytes Map_count(const Map *self)
     return countFn(self);
 }
 
-bytes Map_size(const Map *self)
+bytes Map_size(Map selfHandle)
 {
-    return Map_count(self);
+    return Map_count(selfHandle);
 }
 
-bytes Map_capacity(const Map *self)
+bytes Map_capacity(Map selfHandle)
 {
-    if(!self)
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return 0;
 
-    MapCapacityFn capFn = MapOps_capacity(Map_ops(self));
+    MapCapacityFn capFn = MapOps_capacity(mapData_ops(self));
 
     if(!capFn)
         return 0;
@@ -746,66 +807,76 @@ bytes Map_capacity(const Map *self)
     return capFn(self);
 }
 
-bool Map_isEmpty(const Map *self)
+bool Map_isEmpty(Map selfHandle)
 {
-    return Map_count(self) == 0;
+    return Map_count(selfHandle) == 0;
 }
 
-bytes Map_keyStride(const Map *self)
+bytes Map_keyStride(Map selfHandle)
 {
-    if(!self)
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return 0;
 
-    return ElementLayout_stride(Map_keyLayout(self));
+    return ElementLayout_stride(mapData_keyLayout(self));
 }
 
-bytes Map_valStride(const Map *self)
+bytes Map_valStride(Map selfHandle)
 {
-    if(!self)
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return 0;
 
-    return ElementLayout_stride(Map_valLayout(self));
+    return ElementLayout_stride(mapData_valLayout(self));
 }
 
-string Map_keyTypeName(const Map *self)
+string Map_keyTypeName(Map selfHandle)
 {
-    if(!self)
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return "nullptr";
 
-    return ElementLayout_typeName(Map_keyLayout(self));
+    return ElementLayout_typeName(mapData_keyLayout(self));
 }
 
-string Map_valTypeName(const Map *self)
+string Map_valTypeName(Map selfHandle)
 {
-    if(!self)
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return "nullptr";
 
-    return ElementLayout_typeName(Map_valLayout(self));
+    return ElementLayout_typeName(mapData_valLayout(self));
 }
 
-MapKind Map_kind(const Map *self)
+MapKind Map_kind(Map selfHandle)
 {
-    if(!self)
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return MAP_KIND_UNKNOWN;
 
-    return MapOps_kind(Map_ops(self));
+    return MapOps_kind(mapData_ops(self));
 }
 
-string Map_kindName(const Map *self)
+string Map_kindName(Map selfHandle)
 {
-    if(!self)
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return "nullptr";
 
-    return MapOps_kindName(Map_ops(self));
+    return MapOps_kindName(mapData_ops(self));
 }
 
 ;;TEST
-u64 Map_exhaustionCount(const Map *self)
+u64 Map_exhaustionCount(Map selfHandle)
 {
-    return Collection_exhaustionCount((const Collection*) self);
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return 0;
+
+    return collection_exhaustionCount(mapData_base(self));
 }
 
-fn Map_toString(const Map *self, utf8 *dest, bytes cap, bool *outTruncated)
+fn Map_toString(Map selfHandle, utf8 *dest, bytes cap, bool *outTruncated)
 {
     if(!dest || cap == 0) {
         if(outTruncated)
@@ -814,7 +885,8 @@ fn Map_toString(const Map *self, utf8 *dest, bytes cap, bool *outTruncated)
         return;
     }
 
-    if(!self) {
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED) {
         formatWrite(dest, cap, outTruncated, snprintf(dest, cap, "Map(nullptr)"));
 
         return;
@@ -822,11 +894,11 @@ fn Map_toString(const Map *self, utf8 *dest, bytes cap, bool *outTruncated)
 
     formatWrite(dest, cap, outTruncated,
                 snprintf(dest, cap, "%s<%s, %s>(count=%zu, capacity=%zu)",
-                         Map_kindName(self), Map_keyTypeName(self),
-                         Map_valTypeName(self), Map_count(self), Map_capacity(self)));
+                         Map_kindName(selfHandle), Map_keyTypeName(selfHandle),
+                         Map_valTypeName(selfHandle), Map_count(selfHandle), Map_capacity(selfHandle)));
 }
 
-fn Map_toStringStruct(const Map *self, utf8 *dest, bytes cap, bool *outTruncated)
+fn Map_toStringStruct(Map selfHandle, utf8 *dest, bytes cap, bool *outTruncated)
 {
     if(!dest || cap == 0) {
         if(outTruncated)
@@ -835,7 +907,8 @@ fn Map_toStringStruct(const Map *self, utf8 *dest, bytes cap, bool *outTruncated
         return;
     }
 
-    if(!self) {
+    MapData *self = selfHandle.pointer;
+    if(!self || self == FREED) {
         formatWrite(dest, cap, outTruncated, snprintf(dest, cap, "Map{nullptr}"));
 
         return;
@@ -843,8 +916,8 @@ fn Map_toStringStruct(const Map *self, utf8 *dest, bytes cap, bool *outTruncated
 
     formatWrite(dest, cap, outTruncated,
                 snprintf(dest, cap, "Map{kind=%s, key=%s(%zu), val=%s(%zu), count=%zu, capacity=%zu}",
-                         Map_kindName(self),
-                         Map_keyTypeName(self), Map_keyStride(self),
-                         Map_valTypeName(self), Map_valStride(self),
-                         Map_count(self), Map_capacity(self)));
+                         Map_kindName(selfHandle),
+                         Map_keyTypeName(selfHandle), Map_keyStride(selfHandle),
+                         Map_valTypeName(selfHandle), Map_valStride(selfHandle),
+                         Map_count(selfHandle), Map_capacity(selfHandle)));
 }

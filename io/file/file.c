@@ -107,27 +107,27 @@ static FILE *map_open(string path, u32 mode) {
 }
 
 ;;GETTER
-static utf8 *File_nameMut(File *f) {
+static utf8 *File_nameMut(FileData *f) {
     return (*f).name;
 }
 
 ;;SETTER
-static fn File_setHandle(File *f, FILE *handle) {
+static fn File_setHandle(FileData *f, FILE *handle) {
     (*f).handle = handle;
 }
 
 ;;SETTER
-static fn File_setSize(File *f, i64 size) {
+static fn File_setSize(FileData *f, i64 size) {
     (*f).size = size;
 }
 
 ;;SETTER
-static fn File_setPosition(File *f, i64 position) {
+static fn File_setPosition(FileData *f, i64 position) {
     (*f).position = position;
 }
 
 ;;SETTER
-static fn File_setMode(File *f, u32 mode) {
+static fn File_setMode(FileData *f, u32 mode) {
     (*f).mode = mode;
 }
 
@@ -136,11 +136,11 @@ static fn File_setMode(File *f, u32 mode) {
  * Opens a path using the requested mode flags and allocates its File in the engine arena.
  * @param path filesystem path to open
  * @param mode FILE_MODE_* bitmask
- * @return newly allocated File handle, or nullptr on failure
+ * @return newly allocated File handle, or File_zero() on failure
  */
-File *File_open(string path, u32 mode) {
+File File_open(string path, u32 mode) {
     if (!path) 
-        return nullptr;
+        return File_zero();
 
     if ((mode & FILE_MODE_CREATE) != 0) {
         string slash = strrchr(path, '/');
@@ -163,14 +163,14 @@ File *File_open(string path, u32 mode) {
     FILE *handle = map_open(path, mode);
 
     if (!handle) 
-        return nullptr;
+        return File_zero();
 
-    File *f = Memory_alloc(TYPE_FILE_SINGLETON, Re_arena(), sizeof(File));
+    FileData *f = Memory_alloc(TYPE_FILE_SINGLETON, Re_arena(), sizeof(FileData));
 
     if (!f) {
         fclose(handle);
 
-        return nullptr;
+        return File_zero();
     }
 
     utf8 *nameBuf = File_nameMut(f);
@@ -204,34 +204,39 @@ File *File_open(string path, u32 mode) {
         fseek(handle, 0, SEEK_SET);
     }
 
-    return f;
+    File out;
+    out.id = TYPE_FILE_SINGLETON;
+    out.pointer = f;
+    return out;
 }
 
 ;;DECONSTRUCT
 /**
- * Closes the OS handle and releases the arena-owned File object.
- * @param f File instance to close
- * @return true when f was non-null and closed
+ * Closes the OS handle of a File object before Object_free poisons it.
+ * @param obj File handle to close
+ * @return true when obj was live and closed
  */
-bool File_close(File *f) {
-    if (!f) 
+bool File_releaseHandle(File obj) {
+    FileData *f = obj.pointer;
+
+    if (!f || f == FREED) 
         return false;
 
-    FILE *handle = File_handle(f);
+    FILE *handle = File_handle(obj);
 
     if (handle) 
         fclose(handle);
 
     File_setHandle(f, nullptr);
 
-    Memory_free(f);
-
     return true;
 }
 
 /** Read up to max_len bytes at the current cursor, returning bytes read or -1 on error. */
-i64 File_read(File *f, any dest, i64 max_len) {
-    if (!f || !File_handle(f) || !dest) 
+i64 File_read(File obj, any dest, i64 max_len) {
+    FileData *f = obj.pointer;
+
+    if (!f || f == FREED || !File_handle(obj) || !dest) 
         return -1;
 
     if (max_len < 0) 
@@ -240,21 +245,23 @@ i64 File_read(File *f, any dest, i64 max_len) {
     if (max_len == 0) 
         return 0;
 
-    FILE *handle = File_handle(f);
+    FILE *handle = File_handle(obj);
 
     bytes n = fread(dest, 1, (bytes) max_len, handle);
 
     if (n == 0 && ferror(handle)) 
         return -1;
 
-    File_setPosition(f, File_pos(f) + (i64) n);
+    File_setPosition(f, File_pos(obj) + (i64) n);
 
     return (i64) n;
 }
 
 /** Write up to len bytes at the current cursor and update tracked position and size. */
-i64 File_write(File *f, const_any src, i64 len) {
-    if (!f || !File_handle(f) || !src) 
+i64 File_write(File obj, const_any src, i64 len) {
+    FileData *f = obj.pointer;
+
+    if (!f || f == FREED || !File_handle(obj) || !src) 
         return -1;
 
     if (len < 0) 
@@ -263,29 +270,31 @@ i64 File_write(File *f, const_any src, i64 len) {
     if (len == 0) 
         return 0;
 
-    FILE *handle = File_handle(f);
+    FILE *handle = File_handle(obj);
 
     bytes n = fwrite(src, 1, (bytes) len, handle);
 
     if (n == 0 && ferror(handle)) 
         return -1;
 
-    i64 pos = File_pos(f) + (i64) n;
+    i64 pos = File_pos(obj) + (i64) n;
 
     File_setPosition(f, pos);
 
-    if (pos > File_size(f)) 
+    if (pos > File_size(obj)) 
         File_setSize(f, pos);
 
     return (i64)n;
 }
 
 /** Seek to an absolute nonnegative byte offset and update the tracked cursor on success. */
-bool File_seek(File *f, i64 position) {
-    if (!f || !File_handle(f) || position < 0) 
+bool File_seek(File obj, i64 position) {
+    FileData *f = obj.pointer;
+
+    if (!f || f == FREED || !File_handle(obj) || position < 0) 
         return false;
 
-    if (fseek(File_handle(f), position, SEEK_SET) != 0) 
+    if (fseek(File_handle(obj), position, SEEK_SET) != 0) 
         return false;
 
     File_setPosition(f, position);
@@ -294,11 +303,13 @@ bool File_seek(File *f, i64 position) {
 }
 
 /** Refresh the tracked file size from the open handle, returning -1 on failure. */
-i64 File_refreshSize(File *f) {
-    if (!f || !File_handle(f)) 
+i64 File_refreshSize(File obj) {
+    FileData *f = obj.pointer;
+
+    if (!f || f == FREED || !File_handle(obj)) 
         return -1;
 
-    FILE *handle = File_handle(f);
+    FILE *handle = File_handle(obj);
 
     fseek(handle, 0, SEEK_END);
 
@@ -309,50 +320,82 @@ i64 File_refreshSize(File *f) {
 
     File_setSize(f, (i64)sz);
 
-    return File_size(f);
+    return File_size(obj);
 }
 
 /** Flush buffered output for an open file handle. */
-bool File_flush(File *f) {
-    if (!f || !File_handle(f)) 
+bool File_flush(File obj) {
+    FileData *f = obj.pointer;
+
+    if (!f || f == FREED || !File_handle(obj)) 
         return false;
 
-    return fflush(File_handle(f)) == 0;
+    return fflush(File_handle(obj)) == 0;
 }
 
 /** Return the stdio handle borrowed from the File object. */
 ;;GETTER
-FILE *File_handle(const File *f) {
+FILE *File_handle(File obj) {
+    FileData *f = obj.pointer;
+
+    if (!f || f == FREED)
+        return nullptr;
+
     return (*f).handle;
 }
 
 /** Return the File object's stored path. */
 ;;GETTER
-string File_name(const File *f) {
+string File_name(File obj) {
+    FileData *f = obj.pointer;
+
+    if (!f || f == FREED)
+        return nullptr;
+
     return (*f).name;
 }
 
 /** Return the object's tracked file size. */
 ;;GETTER
-i64 File_size(const File *f) {
+i64 File_size(File obj) {
+    FileData *f = obj.pointer;
+
+    if (!f || f == FREED)
+        return 0;
+
     return (*f).size;
 }
 
 /** Return the object's tracked cursor position. */
 ;;GETTER
-i64 File_pos(const File *f) {
+i64 File_pos(File obj) {
+    FileData *f = obj.pointer;
+
+    if (!f || f == FREED)
+        return 0;
+
     return (*f).position;
 }
 
 /** Return the mode flags supplied when the File was opened. */
 ;;GETTER
-u32 File_mode(const File *f) {
+u32 File_mode(File obj) {
+    FileData *f = obj.pointer;
+
+    if (!f || f == FREED)
+        return 0;
+
     return (*f).mode;
 }
 
 /** Report whether the tracked cursor has reached or passed the tracked file size. */
-bool File_eof(const File *f) {
-    return File_pos(f) >= File_size(f);
+bool File_eof(File obj) {
+    FileData *f = obj.pointer;
+
+    if (!f || f == FREED)
+        return true;
+
+    return File_pos(obj) >= File_size(obj);
 }
 
 /** Return whether stat succeeds for the supplied filesystem path. */
@@ -722,10 +765,7 @@ static fn findexRelease(FIndex *self, any ptr) {
 
     MemoryArena *arena = FIndex_arena(self);
 
-    if (arena) 
-        MemoryArena_free(arena, ptr);
-    else 
-        Memory_free(ptr);
+    MemoryArena_free(arena ? arena : Re_arena(), ptr);
 }
 
 /** Home slot for a key in a power-of-two table. */

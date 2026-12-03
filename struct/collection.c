@@ -11,13 +11,13 @@
  * ============================================================================
  * DEFINITION: Collection
  * ============================================================================
- * The Collection metadata struct, ported from struct/Collection.java: a
- * header describing a typed element buffer, type id, active count, element
- * class, stride, capacity, circular head index, and the data pointer.
- * Provides stride-aware slot read/write (bounded and unsafe variants) plus
- * size/length/capacity/head/data introspection. Queue and Deque embed this
- * header as their first member and reuse its slot machinery. Lives at R2 as
- * a leaf container behavior.
+ * The Collection metadata class, ported from struct/Collection.java: a
+ * 16-byte handle pointing to a typed element buffer header (type id, active
+ * count, element class, stride, capacity, circular head index, and data
+ * pointer). Provides stride-aware slot read/write (bounded and unsafe
+ * variants) plus size/length/capacity/head/data introspection. Subclasses
+ * embed CollectionData as their first member (base) and reuse its slot and
+ * exhaustion machinery. Lives at R2 as a leaf container behavior.
  * ============================================================================
  */
 
@@ -26,214 +26,250 @@
  * ============================================================================
  * CLASS: Collection (struct/collection.c)
  * ============================================================================
- * the Collection metadata struct, ported from
+ * 16-byte generational handle { u64 id; CollectionData *pointer; } over
+ * CollectionData metadata and slot buffer.
  *
- * STRUCT FIELDS (Mirroring struct/collection.h):
- * ----------------------------------------------------------------------------
- *   Collection {
- *     u64 typeId; // mirror of the block-header type (for debug)
- *     u32 activeCount; // number of live elements
- *     u32 elementClass; // class of elements (Map: key class)
- *     u32 stride; // Bytes per element (Map: val class)
- *     u32 capacity; // element capacity (or slot capacity)
- *     u32 head; // circular head index (Deque/Queue); else 0
- *     u8 *data; // element / slot buffer
- *   }
+ * --FIELDS-------------------------------
+ * public   u64  typeId              mirror of the block-header type (for debug)
+ * public   u32  activeCount         number of live elements
+ * public   u32  elementClass        class of elements (Map: key class)
+ * public   u32  stride              Bytes per element (Map: val class)
+ * public   u32  capacity            element capacity (or slot capacity)
+ * public   u32  head                circular head index (Deque/Queue); else 0
+ * public   u8  *data                borrows element / slot buffer
+ * public   u64  exhaustionCount     refusals since construction/reset
+ * public   bool exhaustionReported  the epoch's one diagnostic was emitted
  *
- * FUNCTION REGISTRY:
- * ----------------------------------------------------------------------------
- * Core Functions:
- *   - Collection_type(c)
- *   - Collection_size(c)
- *   - Collection_length(c)
- *   - Collection_elementClassId(c)
- *   - Collection_keyClassId(c)
- *   - Collection_stride(c)
- *   - Collection_valClassId(c)
- *   - Collection_capacity(c)
- *   - Collection_head(c)
- *   - Collection_dataBuffer(c)
- *   - Collection_reportExhaustion(c, requestedBytes)
- *   - Collection_exhaustionCount(c)
- *   - Collection_resetExhaustion(c)
- *   - Collection_readSlot(c, index)
- *   - Collection_writeSlot(c, index, value)
- *   - Collection_readSlotUnsafe(c, index)
- *   - Collection_writeSlotUnsafe(c, index, value)
- *
- * Getters:
- *   - Collection_isEmpty(c)
+ * --FUNCTIONS----------------------------
+ * public   Collection_type(...)              block-header type id
+ * public   Collection_size(...)              active element count
+ * public   Collection_length(...)            alias for size
+ * public   Collection_isEmpty(...)           true when size == 0
+ * public   Collection_elementClassId(...)    element class id
+ * public   Collection_keyClassId(...)        alias for elementClassId
+ * public   Collection_stride(...)            element byte stride
+ * public   Collection_valClassId(...)        alias for stride
+ * public   Collection_capacity(...)          slot capacity
+ * public   Collection_head(...)              circular head index
+ * public   Collection_dataBuffer(...)        backing data pointer
+ * public   Collection_reportExhaustion(...)  count refusal and THROW once
+ * public   Collection_exhaustionCount(...)   refused-grow count
+ * public   Collection_resetExhaustion(...)   arm fresh exhaustion epoch
+ * public   Collection_readSlot(...)          bounded slot read
+ * public   Collection_writeSlot(...)         bounded slot write
+ * public   Collection_readSlotUnsafe(...)    unchecked slot read
+ * public   Collection_writeSlotUnsafe(...)   unchecked slot write
+ * private  collection_reportExhaustion(...)  internal CollectionData* refusal
+ * private  collection_exhaustionCount(...)   internal CollectionData* count
+ * private  collection_resetExhaustion(...)   internal CollectionData* reset
  * ============================================================================
  */
 
-
-/** collection.c, Collection port (Legacy: struct/Collection.java). */
-
 ;;GETTER
-static inline u32 Collection_activeCount(const Collection *c)
-{
-    return (*c).activeCount;
-}
-;;GETTER
-static inline u32 Collection_elementClass(const Collection *c)
-{
-    return (*c).elementClass;
-}
-;;GETTER
-static inline u32 Collection_strideField(const Collection *c)
+static inline u32 collection_strideField(const CollectionData *c)
 {
     return (*c).stride;
 }
+
 ;;GETTER
-static inline u32 Collection_capacityField(const Collection *c)
+static inline u32 collection_capacityField(const CollectionData *c)
 {
     return (*c).capacity;
 }
+
 ;;GETTER
-static inline u64 *Collection_exhaustionCountMut(Collection *c)
+static inline u64 *collection_exhaustionCountMut(CollectionData *c)
 {
     return &(*c).exhaustionCount;
 }
+
 ;;GETTER
-static inline bool *Collection_exhaustionReportedMut(Collection *c)
+static inline bool *collection_exhaustionReportedMut(CollectionData *c)
 {
     return &(*c).exhaustionReported;
 }
+
 ;;GETTER
-static inline u32 Collection_headField(const Collection *c)
-{
-    return (*c).head;
-}
-;;GETTER
-static inline u8 *Collection_data(const Collection *c)
+static inline u8 *collection_data(const CollectionData *c)
 {
     return (*c).data;
 }
 
-static u64 readSlotAt(const u8 *data, bytes stride) {
+static u64 readSlotAt(const u8 *data, bytes stride)
+{
     switch (stride) {
-        case 1:  return (u64)(*(const u8*) data);
-        case 2:  return (u64)(*(const u16*) data);
-        case 4:  return (u64)(*(const u32*) data);
+        case 1:  return (u64) (*(const u8*) data);
+        case 2:  return (u64) (*(const u16*) data);
+        case 4:  return (u64) (*(const u32*) data);
         default: return *(const u64*) data;
     }
 }
 
-static fn writeSlotAt(u8 *data, bytes stride, u64 value) {
+static fn writeSlotAt(u8 *data, bytes stride, u64 value)
+{
     switch (stride) {
-        case 1:  *(u8*) data = (u8)value;   break;
-        case 2:  *(u16*) data = (u16)value; break;
-        case 4:  *(u32*) data = (u32)value; break;
-        default: *(u64*) data = value;           break;
+        case 1:
+            *(u8*) data = (u8) value;
+            break;
+        case 2:
+            *(u16*) data = (u16) value;
+            break;
+        case 4:
+            *(u32*) data = (u32) value;
+            break;
+        default:
+            *(u64*) data = value;
+            break;
     }
 }
 
-u64 Collection_type(Collection *c) {
-    if (!c) 
-       return 0;
+u64 Collection_type(Collection c)
+{
+    CollectionData *x = c.pointer;
+    if (!x || x == FREED)
+        return 0;
 
-    return Memory_type(c);
+    return Memory_type(x);
 }
 
-u32 Collection_size(Collection *c) {
-    if (!c) 
-       return 0;
+;;GETTER
+u32 Collection_size(Collection c)
+{
+    CollectionData *x = c.pointer;
+    if (!x || x == FREED)
+        return 0;
 
-    return Collection_activeCount(c);
+    return (*x).activeCount;
 }
 
-u32 Collection_length(Collection *c) {
+u32 Collection_length(Collection c)
+{
     return Collection_size(c);
 }
 
-bool Collection_isEmpty(Collection *c) {
+bool Collection_isEmpty(Collection c)
+{
     return Collection_size(c) == 0;
 }
 
-u32 Collection_elementClassId(Collection *c) {
-    if (!c) 
-       return 0;
+;;GETTER
+u32 Collection_elementClassId(Collection c)
+{
+    CollectionData *x = c.pointer;
+    if (!x || x == FREED)
+        return 0;
 
-    return Collection_elementClass(c);
+    return (*x).elementClass;
 }
 
-u32 Collection_keyClassId(Collection *c) {
+u32 Collection_keyClassId(Collection c)
+{
     return Collection_elementClassId(c);
 }
 
-u32 Collection_stride(Collection *c) {
-    if (!c) 
-       return 0;
+;;GETTER
+u32 Collection_stride(Collection c)
+{
+    CollectionData *x = c.pointer;
+    if (!x || x == FREED)
+        return 0;
 
-    return Collection_strideField(c);
+    return (*x).stride;
 }
 
-u32 Collection_valClassId(Collection *c) {
+u32 Collection_valClassId(Collection c)
+{
     return Collection_stride(c);
 }
 
-u32 Collection_capacity(Collection *c) {
-    if (!c) 
-       return 0;
+;;GETTER
+u32 Collection_capacity(Collection c)
+{
+    CollectionData *x = c.pointer;
+    if (!x || x == FREED)
+        return 0;
 
-    return Collection_capacityField(c);
+    return (*x).capacity;
 }
 
-/** --- Exhaustion observability (the Exhaustion Loudness Law) --- */
-
-/** Count a refused grow and emit the epoch's single diagnostic. Always false. */
 ;;VALIDATOR
-bool Collection_reportExhaustion(Collection *c, bytes requestedBytes) {
-    if (!c) {
+bool collection_reportExhaustion(CollectionData *c, bytes requestedBytes)
+{
+    if (!c || c == FREED) {
         THROW("collection: grow refused on a null collection (%zu bytes)", requestedBytes);
 
         return false;
     }
-    return Struct_reportExhaustion(Collection_exhaustionCountMut(c),
-                                   Collection_exhaustionReportedMut(c),
+
+    return Struct_reportExhaustion(collection_exhaustionCountMut(c),
+                                   collection_exhaustionReportedMut(c),
                                    "collection", requestedBytes,
-                                   (bytes) Collection_capacityField(c) * Collection_strideField(c));
+                                   (bytes) collection_capacityField(c) * collection_strideField(c));
 }
 
-/** Return the refused-grow count since construction or the last reset. */
-;;TEST
-u64 Collection_exhaustionCount(const Collection *c) {
-    return c ? (*c).exhaustionCount : 0;
+;;VALIDATOR
+bool Collection_reportExhaustion(Collection c, bytes requestedBytes)
+{
+    return collection_reportExhaustion(c.pointer, requestedBytes);
 }
 
-/** Start a fresh exhaustion epoch for this collection. */
-;;TEST
-fn Collection_resetExhaustion(Collection *c) {
-    if (!c) 
-       return;
-
-    Struct_resetExhaustion(Collection_exhaustionCountMut(c), Collection_exhaustionReportedMut(c));
-}
-
-u32 Collection_head(Collection *c) {
-    if (!c) 
-       return 0;
-
-    return Collection_headField(c);
-}
-
-u8 *Collection_dataBuffer(Collection *c) {
-    if (!c) 
-       return nullptr;
-
-    return Collection_data(c);
-}
-
-/**
- * The BOUNDED read/write pair: an out-of-range index is refused with a safe
- * default AND reported on stderr (the Failure Observability Law), never a
- * silent out-of-bounds dereference. index * stride is checked for overflow
- * (the Overflow Guard Law) so a hostile index cannot wrap the pointer.
- */
-u64 Collection_readSlot(Collection *c, bytes index) {
-    if (!c) 
+;;GETTER
+u64 collection_exhaustionCount(const CollectionData *c)
+{
+    if (!c || c == FREED)
         return 0;
-    u32 cap = Collection_capacityField(c);
+
+    return (*c).exhaustionCount;
+}
+
+;;TEST
+u64 Collection_exhaustionCount(Collection c)
+{
+    return collection_exhaustionCount(c.pointer);
+}
+
+;;TEST
+fn collection_resetExhaustion(CollectionData *c)
+{
+    if (!c || c == FREED)
+        return;
+
+    Struct_resetExhaustion(collection_exhaustionCountMut(c), collection_exhaustionReportedMut(c));
+}
+
+;;TEST
+fn Collection_resetExhaustion(Collection c)
+{
+    collection_resetExhaustion(c.pointer);
+}
+
+;;GETTER
+u32 Collection_head(Collection c)
+{
+    CollectionData *x = c.pointer;
+    if (!x || x == FREED)
+        return 0;
+
+    return (*x).head;
+}
+
+;;GETTER
+u8 *Collection_dataBuffer(Collection c)
+{
+    CollectionData *x = c.pointer;
+    if (!x || x == FREED)
+        return nullptr;
+
+    return (*x).data;
+}
+
+u64 Collection_readSlot(Collection c, bytes index)
+{
+    CollectionData *x = c.pointer;
+    if (!x || x == FREED)
+        return 0;
+
+    u32 cap = collection_capacityField(x);
     if (index >= cap) {
         THROW("collection readSlot: index %zu out of capacity (%u)",
               index, cap);
@@ -241,7 +277,7 @@ u64 Collection_readSlot(Collection *c, bytes index) {
     }
 
     bytes offset = 0;
-    u32 stride = Collection_strideField(c);
+    u32 stride = collection_strideField(x);
 
     if (ckd_mul(&offset, index, (bytes) stride)) {
         THROW("collection readSlot: index %zu * stride %u overflows", index, stride);
@@ -249,13 +285,16 @@ u64 Collection_readSlot(Collection *c, bytes index) {
         return 0;
     }
 
-    return readSlotAt(Collection_data(c) + offset, stride);
+    return readSlotAt(collection_data(x) + offset, stride);
 }
 
-fn Collection_writeSlot(Collection *c, bytes index, u64 value) {
-    if (!c) 
+fn Collection_writeSlot(Collection c, bytes index, u64 value)
+{
+    CollectionData *x = c.pointer;
+    if (!x || x == FREED)
         return;
-    u32 cap = Collection_capacityField(c);
+
+    u32 cap = collection_capacityField(x);
     if (index >= cap) {
         THROW("collection writeSlot: index %zu out of capacity (%u)",
               index, cap);
@@ -263,7 +302,7 @@ fn Collection_writeSlot(Collection *c, bytes index, u64 value) {
     }
 
     bytes offset = 0;
-    u32 stride = Collection_strideField(c);
+    u32 stride = collection_strideField(x);
 
     if (ckd_mul(&offset, index, (bytes) stride)) {
         THROW("collection writeSlot: index %zu * stride %u overflows", index, stride);
@@ -271,26 +310,25 @@ fn Collection_writeSlot(Collection *c, bytes index, u64 value) {
         return;
     }
 
-    writeSlotAt(Collection_data(c) + offset, stride, value);
+    writeSlotAt(collection_data(x) + offset, stride, value);
 }
 
-/**
- * Deliberately unchecked (trust-the-handle): NO bounds check on index, the
- * caller has validated it. Null-guarded so a hostile handle degrades instead of
- * crashing (the Cold-Strict, Hot-Minimal Validation Law).
- */
-u64 Collection_readSlotUnsafe(Collection *c, bytes index) {
-    if (!c) 
+u64 Collection_readSlotUnsafe(Collection c, bytes index)
+{
+    CollectionData *x = c.pointer;
+    if (!x || x == FREED)
         return 0;
 
-    u32 stride = Collection_strideField(c);
-    return readSlotAt(Collection_data(c) + index * stride, stride);
+    u32 stride = collection_strideField(x);
+    return readSlotAt(collection_data(x) + index * stride, stride);
 }
 
-fn Collection_writeSlotUnsafe(Collection *c, bytes index, u64 value) {
-    if (!c) 
+fn Collection_writeSlotUnsafe(Collection c, bytes index, u64 value)
+{
+    CollectionData *x = c.pointer;
+    if (!x || x == FREED)
         return;
 
-    u32 stride = Collection_strideField(c);
-    writeSlotAt(Collection_data(c) + index * stride, stride, value);
+    u32 stride = collection_strideField(x);
+    writeSlotAt(collection_data(x) + index * stride, stride, value);
 }

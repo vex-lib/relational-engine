@@ -132,24 +132,24 @@ static inline fn VariableHashMap_setCount(VariableHashMap *map, u32 count)
     (*map).count = count;
 }
 ;;GETTER
-static inline ChunkedList **VariableHashMap_bandAt(const VariableHashMap *map, u32 bucket) {
+static inline ChunkedList *VariableHashMap_bandAt(const VariableHashMap *map, u32 bucket) {
     return (*map).bands[bucket];
 }
 ;;SETTER
-static inline fn VariableHashMap_setBandAt(VariableHashMap *map, u32 bucket, ChunkedList **band) {
+static inline fn VariableHashMap_setBandAt(VariableHashMap *map, u32 bucket, ChunkedList *band) {
     (*map).bands[bucket] = band;
 }
 
 /** Mint a band (the 1024 slot pointers for one first-utf8) on first use. */
-static ChunkedList **ensureBand(VariableHashMap *map, u32 bucket) {
-    ChunkedList **band = VariableHashMap_bandAt(map, bucket);
+static ChunkedList *ensureBand(VariableHashMap *map, u32 bucket) {
+    ChunkedList *band = VariableHashMap_bandAt(map, bucket);
 
     if (band) 
         return band;
 
-    bytes Bytes = (bytes) VARIABLE_HASH_SLOTS * sizeof(ChunkedList*);
+    bytes Bytes = (bytes) VARIABLE_HASH_SLOTS * sizeof(ChunkedList);
 
-    band = (ChunkedList**) Memory_alloc(TYPE_VARIABLE_HASH_MAP, Re_arena(), Bytes);
+    band = (ChunkedList*) Memory_alloc(TYPE_VARIABLE_HASH_MAP, Re_arena(), Bytes);
 
     if (!band) 
         return nullptr;
@@ -162,16 +162,16 @@ static ChunkedList **ensureBand(VariableHashMap *map, u32 bucket) {
 }
 
 /** Mint a slot's list on first use (tiny root, small leaf; grows on collision). */
-static ChunkedList *ensureSlot(ChunkedList **band, u32 slot) {
-    ChunkedList *list = band[slot];
+static ChunkedList ensureSlot(ChunkedList *band, u32 slot) {
+    ChunkedList list = band[slot];
 
-    if (list) 
+    if (list.pointer) 
         return list;
 
-    list = (ChunkedList*) RadixList(VariableSlot, VARIABLE_HASH_SLOT_ROOT, VARIABLE_HASH_SLOT_LEAF);
+    list = ChunkedList_of(RadixList(VariableSlot, VARIABLE_HASH_SLOT_ROOT, VARIABLE_HASH_SLOT_LEAF));
 
-    if (!list) 
-        return nullptr;
+    if (!list.pointer) 
+        return ChunkedList_zero();
 
     band[slot] = list;
 
@@ -179,7 +179,7 @@ static ChunkedList *ensureSlot(ChunkedList **band, u32 slot) {
 }
 
 /** Find a row by folded name inside one slot's list. Null on a hole or a miss. */
-static VariableSlot *findRow(ChunkedList *list, string name) {
+static VariableSlot *findRow(ChunkedList list, string name) {
     u32 rows = ChunkedList_size(list);
 
     for (u32 i = 0; i < rows; i++) {
@@ -210,19 +210,17 @@ fn VariableHashMap_shutdown(VariableHashMap *map) {
         return;
 
     for (u32 b = 0; b < VARIABLE_HASH_BUCKETS; b++) {
-        ChunkedList **band = VariableHashMap_bandAt(map, b);
+        ChunkedList *band = VariableHashMap_bandAt(map, b);
 
         if (!band) 
             continue;
 
         for (u32 s = 0; s < VARIABLE_HASH_SLOTS; s++) {
-            ChunkedList *list = band[s];
-
-            if (list) 
-                ChunkedList_free(list);
+            if (band[s].pointer) 
+                ChunkedList_free(band[s]);
         }
 
-        Memory_free(band);
+        MemoryArena_free(Re_arena(), band);
 
         VariableHashMap_setBandAt(map, b, nullptr);
     }
@@ -271,14 +269,14 @@ bool VariableHashMap_add(VariableHashMap *map, string name, pointer pointer) {
     if (!locate(name, &bucket, &slot, folded)) 
         return false;
 
-    ChunkedList **band = ensureBand(map, bucket);
+    ChunkedList *band = ensureBand(map, bucket);
 
     if (!band) 
         return false;
 
-    ChunkedList *list = ensureSlot(band, slot);
+    ChunkedList list = ensureSlot(band, slot);
 
-    if (!list) 
+    if (!list.pointer) 
         return false;
 
     VariableSlot *row = findRow(list, name);
@@ -315,14 +313,14 @@ pointer VariableHashMap_get(const VariableHashMap *map, string name) {
     if (!locate(name, &bucket, &slot, folded)) 
         return 0u;
 
-    ChunkedList **band = VariableHashMap_bandAt(map, bucket);
+    ChunkedList *band = VariableHashMap_bandAt(map, bucket);
 
     if (!band) 
         return 0u;
 
-    ChunkedList *list = band[slot];
+    ChunkedList list = band[slot];
 
-    if (!list) 
+    if (!list.pointer) 
         return 0u;
 
     VariableSlot *row = findRow(list, name);
@@ -346,9 +344,9 @@ bool VariableHashMap_contains(const VariableHashMap *map, string name) {
     if (!locate(name, &bucket, &slot, folded)) 
         return false;
 
-    ChunkedList **band = VariableHashMap_bandAt(map, bucket);
+    ChunkedList *band = VariableHashMap_bandAt(map, bucket);
 
-    if (!band || !band[slot]) 
+    if (!band || !band[slot].pointer) 
         return false;
 
     return findRow(band[slot], name) != nullptr;
@@ -359,15 +357,15 @@ fn VariableHashMap_forEach(VariableHashMap *map, VariableHashMapVisitFn fn, any 
         return;
 
     for (u32 b = 0u; b < VARIABLE_HASH_BUCKETS; b++) {
-        ChunkedList **band = VariableHashMap_bandAt(map, b);
+        ChunkedList *band = VariableHashMap_bandAt(map, b);
 
         if (!band) 
             continue;
 
         for (u32 s = 0u; s < VARIABLE_HASH_SLOTS; s++) {
-            ChunkedList *list = band[s];
+            ChunkedList list = band[s];
 
-            if (!list) 
+            if (!list.pointer) 
                 continue;
 
             u32 rows = ChunkedList_size(list);

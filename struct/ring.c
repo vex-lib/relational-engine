@@ -188,7 +188,7 @@ static inline bytes RingBuffer_elemSize(const RingBuffer *ring)
 /** Frees ring storage and clears its storage pointer. */
 fn RingBuffer_shutdown(RingBuffer *ring) {
     if (ring && RingBuffer_slots(ring)) {
-        Memory_free(RingBuffer_slots(ring));
+        (discard) MemoryArena_free(Re_arena(), RingBuffer_slots(ring));
 
         RingBuffer_setSlots(ring, nullptr);
     }

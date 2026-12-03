@@ -119,12 +119,12 @@ static inline fn Shelf_setHeadField(Shelf *shelf, u32 head)
     (*shelf).head = head;
 }
 ;;GETTER
-static inline ChunkedList *Shelf_nodes(const Shelf *shelf)
+static inline ChunkedList Shelf_nodes(const Shelf *shelf)
 {
     return (*shelf).nodes;
 }
 ;;SETTER
-static inline fn Shelf_setNodes(Shelf *shelf, ChunkedList *nodes)
+static inline fn Shelf_setNodes(Shelf *shelf, ChunkedList nodes)
 {
     (*shelf).nodes = nodes;
 }
@@ -168,9 +168,9 @@ bool Shelf_init(Shelf *shelf) {
     if (!shelf) 
         return false;
 
-    ChunkedList *nodes = (ChunkedList*) RadixList(ShelfNode, VEX_CHUNKED_BYTES_DEFAULT);
+    ChunkedList nodes = ChunkedList_of(RadixList(ShelfNode, VEX_CHUNKED_BYTES_DEFAULT));
 
-    if (!nodes) 
+    if (!nodes.pointer) 
         return false;
 
     Shelf_setActive(shelf, true);
@@ -188,9 +188,9 @@ fn Shelf_shutdown(Shelf *shelf) {
     if (!shelf) 
         return;
 
-    ChunkedList *nodes = Shelf_nodes(shelf);
+    ChunkedList nodes = Shelf_nodes(shelf);
 
-    if (nodes) {
+    if (nodes.pointer) {
         u32 rows = ChunkedList_size(nodes);
 
         for (u32 i = 0; i < rows; i++) {
@@ -203,7 +203,7 @@ fn Shelf_shutdown(Shelf *shelf) {
         ChunkedList_free(nodes);
     }
 
-    Shelf_setNodes(shelf, nullptr);
+    Shelf_setNodes(shelf, ChunkedList_zero());
 
     Shelf_setCount(shelf, 0u);
 
@@ -219,7 +219,7 @@ Shelf *Shelf_0() {
         return nullptr;
 
     if (!Shelf_init(shelf)) {
-        Memory_free(shelf);
+        MemoryArena_free(Re_arena(), shelf);
 
         return nullptr;
     }
@@ -233,7 +233,7 @@ fn Shelf_free(Shelf *shelf) {
 
     Shelf_shutdown(shelf);
 
-    Memory_free(shelf);
+    MemoryArena_free(Re_arena(), shelf);
 }
 
 /** CORE FUNCTIONS */
@@ -242,7 +242,7 @@ u32 Shelf_addNode(Shelf *shelf, pointer cell) {
     if (!shelf || !Shelf_active(shelf)) 
         return SHELF_INDEX_NONE;
 
-    ChunkedList *nodes = Shelf_nodes(shelf);
+    ChunkedList nodes = Shelf_nodes(shelf);
     ShelfNode *row = (ShelfNode*) ChunkedList_addSlot(nodes);
 
     if (!row) 
@@ -380,7 +380,7 @@ fn Shelf_toStringStruct(const Shelf *shelf, utf8 *dest, bytes cap, bool *outTrun
 
     i32 written = snprintf(dest, cap, "Shelf { active=%s, count=%u, head=%d, nodes=0x%llx }",
                            Shelf_active(shelf) ? "true" : "false", Shelf_count(shelf),
-                           (i32) Shelf_head(shelf), (u64) (pointer) Shelf_nodes(shelf));
+                           (i32) Shelf_head(shelf), (u64) (pointer) Shelf_nodes(shelf).pointer);
     if (written < 0 || (bytes) written >= cap) {
         if (outTruncated) 
             *outTruncated = true;

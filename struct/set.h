@@ -34,20 +34,20 @@ typedef enum SetKind {
     SET_KIND_LINKED_HASH = 2,
 } SetKind;
 
-typedef struct Set Set;
+typedef struct SetData SetData;
 
-typedef bool (*SetAddBytesFn)(Set *self, const_any elem, bytes elemBytes);
-typedef bool (*SetContainsBytesFn)(const Set *self, const_any elem, bytes elemBytes);
-typedef any (*SetGetBytesFn)(const Set *self, const_any elem, bytes elemBytes);
-typedef bool (*SetRemoveBytesFn)(Set *self, const_any elem, bytes elemBytes);
-typedef fn (*SetClearFn)(Set *self);
-typedef bool (*SetReserveFn)(Set *self, bytes minCapacity);
-typedef List *(*SetToListFn)(const Set *self);
+typedef bool (*SetAddBytesFn)(SetData *self, const_any elem, bytes elemBytes);
+typedef bool (*SetContainsBytesFn)(const SetData *self, const_any elem, bytes elemBytes);
+typedef any (*SetGetBytesFn)(const SetData *self, const_any elem, bytes elemBytes);
+typedef bool (*SetRemoveBytesFn)(SetData *self, const_any elem, bytes elemBytes);
+typedef fn (*SetClearFn)(SetData *self);
+typedef bool (*SetReserveFn)(SetData *self, bytes minCapacity);
+typedef List (*SetToListFn)(const SetData *self);
 typedef fn (*SetVisitFn)(const_any elem, bytes index, any userdata);
-typedef fn (*SetForEachFn)(Set *self, SetVisitFn visit, any userdata);
-typedef bytes (*SetCountFn)(const Set *self);
-typedef bytes (*SetCapacityFn)(const Set *self);
-typedef fn (*SetDestroyFn)(Set *self);
+typedef fn (*SetForEachFn)(SetData *self, SetVisitFn visit, any userdata);
+typedef bytes (*SetCountFn)(const SetData *self);
+typedef bytes (*SetCapacityFn)(const SetData *self);
+typedef fn (*SetDestroyFn)(SetData *self);
 
 /**
  * Polymorphic dispatch table implemented by every concrete Set backing.
@@ -92,43 +92,55 @@ typedef struct SetOps {
  * ElementLayout layout  - element type layout (including string content-hash mode)
  */
 ;;CLASSNAME("Set")
-typedef struct Set {
-    Collection collection;
+CLASS(Set) {
+    CollectionData base;
     const SetOps *ops;
     MemoryArena *arena;
     ElementLayout layout;
-} Set;
+};
 
-bool Set_initBase(Set *self, u64 typeId, const SetOps *ops,
+static inline Set Set_zero()
+{
+    Set s;
+    s.id = 0;
+    s.pointer = nullptr;
+    return s;
+}
+
+bool Set_initBase(SetData *self, u64 typeId, const SetOps *ops,
                   ElementLayout layout, MemoryArena *arena);
 
-bool Set_addBytes(Set *self, const_any elem, bytes elemBytes);
-bool Set_containsBytes(const Set *self, const_any elem, bytes elemBytes);
-any Set_getBytes(const Set *self, const_any elem, bytes elemBytes);
-bool Set_removeBytes(Set *self, const_any elem, bytes elemBytes);
-fn Set_clear(Set *self);
-bool Set_reserve(Set *self, bytes minCapacity);
-List *Set_toList(const Set *self);
-fn Set_forEach(Set *self, SetVisitFn visit, any userdata);
-fn Set_free(Set *self);
+bool Set_addBytes(Set self, const_any elem, bytes elemBytes);
+bool Set_containsBytes(Set self, const_any elem, bytes elemBytes);
+any Set_getBytes(Set self, const_any elem, bytes elemBytes);
+bool Set_removeBytes(Set self, const_any elem, bytes elemBytes);
+fn Set_clear(Set self);
+bool Set_reserve(Set self, bytes minCapacity);
+List Set_toList(Set self);
+fn Set_forEach(Set self, SetVisitFn visit, any userdata);
+fn Set_releaseBacking(Set self);
+#define Set_free(obj) ({ \
+    Set_releaseBacking(obj); \
+    Object_free(obj); \
+})
 
-bytes Set_count(const Set *self);
-bytes Set_size(const Set *self);
-bytes Set_capacity(const Set *self);
-bool Set_isEmpty(const Set *self);
-bytes Set_stride(const Set *self);
-string Set_typeName(const Set *self);
-SetKind Set_kind(const Set *self);
-string Set_kindName(const Set *self);
-MemoryArena *Set_arena(const Set *self);
-const SetOps *Set_ops(const Set *self);
-ElementLayout Set_layout(const Set *self);
+bytes Set_count(Set self);
+bytes Set_size(Set self);
+bytes Set_capacity(Set self);
+bool Set_isEmpty(Set self);
+bytes Set_stride(Set self);
+string Set_typeName(Set self);
+SetKind Set_kind(Set self);
+string Set_kindName(Set self);
+MemoryArena *Set_arena(Set self);
+const SetOps *Set_ops(Set self);
+ElementLayout Set_layout(Set self);
 
 ;;TEST
-u64 Set_exhaustionCount(const Set *self);
+u64 Set_exhaustionCount(Set self);
 
-fn Set_toString(const Set *self, utf8 *dest, bytes cap, bool *outTruncated);
-fn Set_toStringStruct(const Set *self, utf8 *dest, bytes cap, bool *outTruncated);
+fn Set_toString(Set self, utf8 *dest, bytes cap, bool *outTruncated);
+fn Set_toStringStruct(Set self, utf8 *dest, bytes cap, bool *outTruncated);
 
 fn SetOps_setKind(SetOps *ops, SetKind kind);
 fn SetOps_setKindName(SetOps *ops, string kindName);

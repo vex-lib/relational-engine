@@ -302,102 +302,129 @@ fn SetOps_setDestroy(SetOps *ops, SetDestroyFn fnPtr)
 }
 
 ;;SETTER
-static inline fn Set_setOps(Set *self, const SetOps *ops)
+static inline fn Set_setOps(SetData *self, const SetOps *ops)
 {
     (*self).ops = ops;
 }
 
 ;;SETTER
-static inline fn Set_setArena(Set *self, MemoryArena *arena)
+static inline fn Set_setArena(SetData *self, MemoryArena *arena)
 {
     (*self).arena = arena;
 }
 
 ;;SETTER
-static inline fn Set_setLayout(Set *self, ElementLayout layout)
+static inline fn Set_setLayout(SetData *self, ElementLayout layout)
 {
     (*self).layout = layout;
 }
 
+;;GETTER
+static inline CollectionData *setData_base(SetData *x)
+{
+    return &(*x).base;
+}
+
+;;GETTER
+static inline const SetOps *setData_ops(const SetData *x)
+{
+    return (*x).ops;
+}
+
+;;GETTER
+static inline MemoryArena *setData_arena(const SetData *x)
+{
+    return (*x).arena;
+}
+
+;;GETTER
+static inline ElementLayout setData_layout(const SetData *x)
+{
+    return (*x).layout;
+}
+
 ;;SETTER
-static inline fn SetColl_setTypeId(Collection *c, u64 typeId)
+static inline fn SetColl_setTypeId(CollectionData *c, u64 typeId)
 {
     (*c).typeId = typeId;
 }
 
 ;;SETTER
-static inline fn SetColl_setActiveCount(Collection *c, u32 count)
+static inline fn SetColl_setActiveCount(CollectionData *c, u32 count)
 {
     (*c).activeCount = count;
 }
 
 ;;SETTER
-static inline fn SetColl_setElementClass(Collection *c, u32 cls)
+static inline fn SetColl_setElementClass(CollectionData *c, u32 cls)
 {
     (*c).elementClass = cls;
 }
 
 ;;SETTER
-static inline fn SetColl_setStride(Collection *c, u32 stride)
+static inline fn SetColl_setStride(CollectionData *c, u32 stride)
 {
     (*c).stride = stride;
 }
 
 ;;SETTER
-static inline fn SetColl_setCapacity(Collection *c, u32 cap)
+static inline fn SetColl_setCapacity(CollectionData *c, u32 cap)
 {
     (*c).capacity = cap;
 }
 
 ;;SETTER
-static inline fn SetColl_setHead(Collection *c, u32 head)
+static inline fn SetColl_setHead(CollectionData *c, u32 head)
 {
     (*c).head = head;
 }
 
 ;;SETTER
-static inline fn SetColl_setData(Collection *c, u8 *data)
+static inline fn SetColl_setData(CollectionData *c, u8 *data)
 {
     (*c).data = data;
 }
 
 ;;SETTER
-static inline fn SetColl_setExhaustionCount(Collection *c, u64 count)
+static inline fn SetColl_setExhaustionCount(CollectionData *c, u64 count)
 {
     (*c).exhaustionCount = count;
 }
 
 ;;SETTER
-static inline fn SetColl_setExhaustionReported(Collection *c, bool rep)
+static inline fn SetColl_setExhaustionReported(CollectionData *c, bool rep)
 {
     (*c).exhaustionReported = rep;
 }
 
 ;;GETTER
-const SetOps *Set_ops(const Set *self)
+const SetOps *Set_ops(Set selfHandle)
 {
-    if(!self)
+    SetData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return nullptr;
 
-    return (*self).ops;
+    return setData_ops(self);
 }
 
 ;;GETTER
-MemoryArena *Set_arena(const Set *self)
+MemoryArena *Set_arena(Set selfHandle)
 {
-    if(!self)
+    SetData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return nullptr;
 
-    return (*self).arena;
+    return setData_arena(self);
 }
 
 ;;GETTER
-ElementLayout Set_layout(const Set *self)
+ElementLayout Set_layout(Set selfHandle)
 {
-    if(!self)
+    SetData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return ElementLayout_make(0, 0, nullptr);
 
-    return (*self).layout;
+    return setData_layout(self);
 }
 
 static fn formatWrite(utf8 *dest, bytes cap, bool *outTruncated, i32 needed)
@@ -410,7 +437,7 @@ static fn formatWrite(utf8 *dest, bytes cap, bool *outTruncated, i32 needed)
 }
 
 ;;CONSTRUCTOR
-bool Set_initBase(Set *self, u64 typeId, const SetOps *ops,
+bool Set_initBase(SetData *self, u64 typeId, const SetOps *ops,
                   ElementLayout layout, MemoryArena *arena)
 {
     if(!self || !ops)
@@ -428,7 +455,7 @@ bool Set_initBase(Set *self, u64 typeId, const SetOps *ops,
     if(!targetArena)
         return false;
 
-    Collection *c = (Collection*) self;
+    CollectionData *c = setData_base(self);
     SetColl_setTypeId(c, typeId);
     SetColl_setActiveCount(c, 0);
     SetColl_setElementClass(c, 0);
@@ -446,19 +473,22 @@ bool Set_initBase(Set *self, u64 typeId, const SetOps *ops,
     return true;
 }
 
-bool Set_addBytes(Set *self, const_any elem, bytes elemBytes)
+bool Set_addBytes(Set selfHandle, const_any elem, bytes elemBytes)
 {
-    if(!self || !elem)
+    SetData *self = selfHandle.pointer;
+    if(!self || self == FREED || !elem)
         return false;
 
-    if(elemBytes != Set_stride(self)) {
+    bytes stride = ElementLayout_stride(setData_layout(self));
+
+    if(elemBytes != stride) {
         THROW("Set_add: element width %zu does not match '%s' stride %zu",
-              elemBytes, Set_typeName(self), Set_stride(self));
+              elemBytes, ElementLayout_typeName(setData_layout(self)), stride);
 
         return false;
     }
 
-    SetAddBytesFn addFn = SetOps_addBytes(Set_ops(self));
+    SetAddBytesFn addFn = SetOps_addBytes(setData_ops(self));
 
     if(!addFn)
         return false;
@@ -467,19 +497,22 @@ bool Set_addBytes(Set *self, const_any elem, bytes elemBytes)
 }
 
 ;;HOTCODE
-bool Set_containsBytes(const Set *self, const_any elem, bytes elemBytes)
+bool Set_containsBytes(Set selfHandle, const_any elem, bytes elemBytes)
 {
-    if(!self || !elem)
+    SetData *self = selfHandle.pointer;
+    if(!self || self == FREED || !elem)
         return false;
 
-    if(elemBytes != Set_stride(self)) {
+    bytes stride = ElementLayout_stride(setData_layout(self));
+
+    if(elemBytes != stride) {
         THROW("Set_contains: element width %zu does not match '%s' stride %zu",
-              elemBytes, Set_typeName(self), Set_stride(self));
+              elemBytes, ElementLayout_typeName(setData_layout(self)), stride);
 
         return false;
     }
 
-    SetContainsBytesFn hasFn = SetOps_containsBytes(Set_ops(self));
+    SetContainsBytesFn hasFn = SetOps_containsBytes(setData_ops(self));
 
     if(!hasFn)
         return false;
@@ -488,19 +521,22 @@ bool Set_containsBytes(const Set *self, const_any elem, bytes elemBytes)
 }
 
 ;;HOTCODE
-any Set_getBytes(const Set *self, const_any elem, bytes elemBytes)
+any Set_getBytes(Set selfHandle, const_any elem, bytes elemBytes)
 {
-    if(!self || !elem)
+    SetData *self = selfHandle.pointer;
+    if(!self || self == FREED || !elem)
         return nullptr;
 
-    if(elemBytes != Set_stride(self)) {
+    bytes stride = ElementLayout_stride(setData_layout(self));
+
+    if(elemBytes != stride) {
         THROW("Set_get: element width %zu does not match '%s' stride %zu",
-              elemBytes, Set_typeName(self), Set_stride(self));
+              elemBytes, ElementLayout_typeName(setData_layout(self)), stride);
 
         return nullptr;
     }
 
-    SetGetBytesFn getFn = SetOps_getBytes(Set_ops(self));
+    SetGetBytesFn getFn = SetOps_getBytes(setData_ops(self));
 
     if(!getFn)
         return nullptr;
@@ -508,19 +544,22 @@ any Set_getBytes(const Set *self, const_any elem, bytes elemBytes)
     return getFn(self, elem, elemBytes);
 }
 
-bool Set_removeBytes(Set *self, const_any elem, bytes elemBytes)
+bool Set_removeBytes(Set selfHandle, const_any elem, bytes elemBytes)
 {
-    if(!self || !elem)
+    SetData *self = selfHandle.pointer;
+    if(!self || self == FREED || !elem)
         return false;
 
-    if(elemBytes != Set_stride(self)) {
+    bytes stride = ElementLayout_stride(setData_layout(self));
+
+    if(elemBytes != stride) {
         THROW("Set_remove: element width %zu does not match '%s' stride %zu",
-              elemBytes, Set_typeName(self), Set_stride(self));
+              elemBytes, ElementLayout_typeName(setData_layout(self)), stride);
 
         return false;
     }
 
-    SetRemoveBytesFn remFn = SetOps_removeBytes(Set_ops(self));
+    SetRemoveBytesFn remFn = SetOps_removeBytes(setData_ops(self));
 
     if(!remFn)
         return false;
@@ -528,23 +567,25 @@ bool Set_removeBytes(Set *self, const_any elem, bytes elemBytes)
     return remFn(self, elem, elemBytes);
 }
 
-fn Set_clear(Set *self)
+fn Set_clear(Set selfHandle)
 {
-    if(!self)
+    SetData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return;
 
-    SetClearFn clearFn = SetOps_clear(Set_ops(self));
+    SetClearFn clearFn = SetOps_clear(setData_ops(self));
 
     if(clearFn)
         clearFn(self);
 }
 
-bool Set_reserve(Set *self, bytes minCapacity)
+bool Set_reserve(Set selfHandle, bytes minCapacity)
 {
-    if(!self)
+    SetData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return false;
 
-    SetReserveFn resFn = SetOps_reserve(Set_ops(self));
+    SetReserveFn resFn = SetOps_reserve(setData_ops(self));
 
     if(!resFn)
         return false;
@@ -552,48 +593,52 @@ bool Set_reserve(Set *self, bytes minCapacity)
     return resFn(self, minCapacity);
 }
 
-List *Set_toList(const Set *self)
+List Set_toList(Set selfHandle)
 {
-    if(!self)
-        return nullptr;
+    SetData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return List_zero();
 
-    SetToListFn listFn = SetOps_toList(Set_ops(self));
+    SetToListFn listFn = SetOps_toList(setData_ops(self));
 
     if(!listFn)
-        return nullptr;
+        return List_zero();
 
     return listFn(self);
 }
 
-fn Set_forEach(Set *self, SetVisitFn visit, any userdata)
+fn Set_forEach(Set selfHandle, SetVisitFn visit, any userdata)
 {
-    if(!self || !visit)
+    SetData *self = selfHandle.pointer;
+    if(!self || self == FREED || !visit)
         return;
 
-    SetForEachFn eachFn = SetOps_forEach(Set_ops(self));
+    SetForEachFn eachFn = SetOps_forEach(setData_ops(self));
 
     if(eachFn)
         eachFn(self, visit, userdata);
 }
 
 ;;DECONSTRUCT
-fn Set_free(Set *self)
+fn Set_releaseBacking(Set selfHandle)
 {
-    if(!self)
+    SetData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return;
 
-    SetDestroyFn destroyFn = SetOps_destroy(Set_ops(self));
+    SetDestroyFn destroyFn = SetOps_destroy(setData_ops(self));
 
     if(destroyFn)
         destroyFn(self);
 }
 
-bytes Set_count(const Set *self)
+bytes Set_count(Set selfHandle)
 {
-    if(!self)
+    SetData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return 0;
 
-    SetCountFn countFn = SetOps_count(Set_ops(self));
+    SetCountFn countFn = SetOps_count(setData_ops(self));
 
     if(!countFn)
         return 0;
@@ -601,17 +646,18 @@ bytes Set_count(const Set *self)
     return countFn(self);
 }
 
-bytes Set_size(const Set *self)
+bytes Set_size(Set selfHandle)
 {
-    return Set_count(self);
+    return Set_count(selfHandle);
 }
 
-bytes Set_capacity(const Set *self)
+bytes Set_capacity(Set selfHandle)
 {
-    if(!self)
+    SetData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return 0;
 
-    SetCapacityFn capFn = SetOps_capacity(Set_ops(self));
+    SetCapacityFn capFn = SetOps_capacity(setData_ops(self));
 
     if(!capFn)
         return 0;
@@ -619,53 +665,58 @@ bytes Set_capacity(const Set *self)
     return capFn(self);
 }
 
-bool Set_isEmpty(const Set *self)
+bool Set_isEmpty(Set selfHandle)
 {
-    return Set_count(self) == 0;
+    return Set_count(selfHandle) == 0;
 }
 
-bytes Set_stride(const Set *self)
+bytes Set_stride(Set selfHandle)
 {
-    if(!self)
+    SetData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return 0;
 
-    return ElementLayout_stride(Set_layout(self));
+    return ElementLayout_stride(setData_layout(self));
 }
 
-string Set_typeName(const Set *self)
+string Set_typeName(Set selfHandle)
 {
-    if(!self)
+    SetData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return "nullptr";
 
-    return ElementLayout_typeName(Set_layout(self));
+    return ElementLayout_typeName(setData_layout(self));
 }
 
-SetKind Set_kind(const Set *self)
+SetKind Set_kind(Set selfHandle)
 {
-    if(!self)
+    SetData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return SET_KIND_UNKNOWN;
 
-    return SetOps_kind(Set_ops(self));
+    return SetOps_kind(setData_ops(self));
 }
 
-string Set_kindName(const Set *self)
+string Set_kindName(Set selfHandle)
 {
-    if(!self)
+    SetData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return "nullptr";
 
-    return SetOps_kindName(Set_ops(self));
+    return SetOps_kindName(setData_ops(self));
 }
 
 ;;TEST
-u64 Set_exhaustionCount(const Set *self)
+u64 Set_exhaustionCount(Set selfHandle)
 {
-    if(!self)
+    SetData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return 0;
 
-    return Collection_exhaustionCount((const Collection*) self);
+    return collection_exhaustionCount(setData_base(self));
 }
 
-fn Set_toString(const Set *self, utf8 *dest, bytes cap, bool *outTruncated)
+fn Set_toString(Set selfHandle, utf8 *dest, bytes cap, bool *outTruncated)
 {
     if(!dest || cap == 0) {
         if(outTruncated)
@@ -674,7 +725,8 @@ fn Set_toString(const Set *self, utf8 *dest, bytes cap, bool *outTruncated)
         return;
     }
 
-    if(!self) {
+    SetData *self = selfHandle.pointer;
+    if(!self || self == FREED) {
         i32 needed = snprintf(dest, cap, "Set(nullptr)");
         formatWrite(dest, cap, outTruncated, needed);
 
@@ -682,14 +734,14 @@ fn Set_toString(const Set *self, utf8 *dest, bytes cap, bool *outTruncated)
     }
 
     i32 needed = snprintf(dest, cap, "%s<%s>(count=%zu, capacity=%zu)",
-                          Set_kindName(self),
-                          Set_typeName(self),
-                          Set_count(self),
-                          Set_capacity(self));
+                          Set_kindName(selfHandle),
+                          Set_typeName(selfHandle),
+                          Set_count(selfHandle),
+                          Set_capacity(selfHandle));
     formatWrite(dest, cap, outTruncated, needed);
 }
 
-fn Set_toStringStruct(const Set *self, utf8 *dest, bytes cap, bool *outTruncated)
+fn Set_toStringStruct(Set selfHandle, utf8 *dest, bytes cap, bool *outTruncated)
 {
     if(!dest || cap == 0) {
         if(outTruncated)
@@ -698,7 +750,8 @@ fn Set_toStringStruct(const Set *self, utf8 *dest, bytes cap, bool *outTruncated
         return;
     }
 
-    if(!self) {
+    SetData *self = selfHandle.pointer;
+    if(!self || self == FREED) {
         i32 needed = snprintf(dest, cap, "Set{nullptr}");
         formatWrite(dest, cap, outTruncated, needed);
 
@@ -707,11 +760,11 @@ fn Set_toStringStruct(const Set *self, utf8 *dest, bytes cap, bool *outTruncated
 
     i32 needed = snprintf(dest, cap,
                           "Set{kind=%s, type=%s, stride=%zu, count=%zu, capacity=%zu, exhausted=%llu}",
-                          Set_kindName(self),
-                          Set_typeName(self),
-                          Set_stride(self),
-                          Set_count(self),
-                          Set_capacity(self),
-                          (u64) Set_exhaustionCount(self));
+                          Set_kindName(selfHandle),
+                          Set_typeName(selfHandle),
+                          Set_stride(selfHandle),
+                          Set_count(selfHandle),
+                          Set_capacity(selfHandle),
+                          (u64) Set_exhaustionCount(selfHandle));
     formatWrite(dest, cap, outTruncated, needed);
 }

@@ -42,16 +42,16 @@ typedef struct ArrayGraphAdj {
  * bytes edgeTotal      - total active directed edges across all vertices
  */
 ;;CLASSNAME("ArrayGraph")
-typedef struct ArrayGraph {
-    Graph base;
+CLASS(ArrayGraph) {
+    GraphData base;
     ArrayGraphAdj *adj;
     bytes edgeOffset;
     bytes edgeSlotStride;
     bytes edgeTotal;
-} ArrayGraph;
+};
 
-Graph *ArrayGraph_newLayout(ElementLayout vertexLayout, ElementLayout edgeLayout,
-                            bytes initialVertices, MemoryArena *arena);
+Graph ArrayGraph_newLayout(ElementLayout vertexLayout, ElementLayout edgeLayout,
+                           bytes initialVertices, MemoryArena *arena);
 
 #define ArrayGraph_ctor_1(V)          ArrayGraph_newLayout(ElementLayout_of(V), ElementLayout_of(f32), ARRAY_GRAPH_DEFAULT_CAPACITY, Re_arena())
 #define ArrayGraph_ctor_2(V, E)       ArrayGraph_newLayout(ElementLayout_of(V), ElementLayout_of(E), ARRAY_GRAPH_DEFAULT_CAPACITY, Re_arena())
@@ -60,18 +60,18 @@ Graph *ArrayGraph_newLayout(ElementLayout vertexLayout, ElementLayout edgeLayout
 
 #define Graph(...)                    ArrayGraph(__VA_ARGS__)
 
-bool ArrayGraph_isArrayGraph(const Graph *self);
-u32 ArrayGraph_addVertexBytes(Graph *self, const_any vertex, bytes vertexBytes);
-any ArrayGraph_emplaceVertex(Graph *self, u32 *outId);
-any ArrayGraph_vertex(const Graph *self, u32 id);
-bool ArrayGraph_setVertexBytes(Graph *self, u32 id, const_any vertex, bytes vertexBytes);
-bool ArrayGraph_addEdgeBytes(Graph *self, u32 from, u32 to, const_any edge, bytes edgeBytes);
-any ArrayGraph_edge(const Graph *self, u32 from, u32 to);
-bool ArrayGraph_removeEdge(Graph *self, u32 from, u32 to);
-bytes ArrayGraph_outDegree(const Graph *self, u32 from);
-fn ArrayGraph_forEachEdge(Graph *self, u32 from, GraphEdgeVisitFn visit, any userdata);
-List *ArrayGraph_neighbors(const Graph *self, u32 from);
-fn ArrayGraph_clear(Graph *self);
-fn ArrayGraph_free(Graph *self);
+bool ArrayGraph_isArrayGraph(Graph self);
+u32 ArrayGraph_addVertexBytes(Graph self, const_any vertex, bytes vertexBytes);
+any ArrayGraph_emplaceVertex(Graph self, u32 *outId);
+any ArrayGraph_vertex(Graph self, u32 id);
+bool ArrayGraph_setVertexBytes(Graph self, u32 id, const_any vertex, bytes vertexBytes);
+bool ArrayGraph_addEdgeBytes(Graph self, u32 from, u32 to, const_any edge, bytes edgeBytes);
+any ArrayGraph_edge(Graph self, u32 from, u32 to);
+bool ArrayGraph_removeEdge(Graph self, u32 from, u32 to);
+bytes ArrayGraph_outDegree(Graph self, u32 from);
+fn ArrayGraph_forEachEdge(Graph self, u32 from, GraphEdgeVisitFn visit, any userdata);
+List ArrayGraph_neighbors(Graph self, u32 from);
+fn ArrayGraph_clear(Graph self);
+#define ArrayGraph_free(obj) Graph_free(obj)
 
 #endif

@@ -34,34 +34,43 @@
 #define FILE_PATH_MAX 1024
 
 ;;CLASSNAME("File")
-typedef struct File {
+CLASS(File) {
     utf8 name[FILE_PATH_MAX];
     FILE *handle;
     i64 size;
     i64 position;
     u32 mode;
-} File;
+};
 
-File *File_open(string path, u32 mode);
+private inline File File_zero()
+{
+    File out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
 
-bool File_close(File *f);
+File File_open(string path, u32 mode);
 
-i64 File_read(File *f, any dest, i64 max_len);
+bool File_releaseHandle(File f);
+#define File_close(obj) ({ bool _ok = File_releaseHandle(obj); Object_free(obj); _ok; })
 
-i64 File_write(File *f, const_any src, i64 len);
+i64 File_read(File f, any dest, i64 max_len);
 
-bool File_seek(File *f, i64 position);
+i64 File_write(File f, const_any src, i64 len);
 
-i64 File_refreshSize(File *f);
+bool File_seek(File f, i64 position);
 
-bool File_flush(File *f);
+i64 File_refreshSize(File f);
 
-FILE *File_handle(const File *f);
-string File_name(const File *f);
-i64 File_size(const File *f);
-i64 File_pos(const File *f);
-u32 File_mode(const File *f);
-bool File_eof(const File *f);
+bool File_flush(File f);
+
+FILE *File_handle(File f);
+string File_name(File f);
+i64 File_size(File f);
+i64 File_pos(File f);
+u32 File_mode(File f);
+bool File_eof(File f);
 
 bool File_exists(string path);
 bool File_isDirectory(string path);
@@ -193,34 +202,43 @@ typedef struct QueuedEvent {
 } QueuedEvent;
 
 ;;CLASSNAME("FileEventWatcher")
-typedef struct FileEventWatcher FileEventWatcher;
+CLASS(FileEventWatcher);
+
+private inline FileEventWatcher FileEventWatcher_zero()
+{
+    FileEventWatcher out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
 
 FileWatchProps FileWatchProps_defaults();
 
-FileEventWatcher *FileEventWatcher_4(string path, FileEventType mask,
-                                     FileEventCallback callback, any userdata);
-FileEventWatcher *FileEventWatcher_5(string path, FileEventType mask,
-                                     const FileWatchProps *props,
-                                     FileWatchCallback callback, any userdata);
+FileEventWatcher FileEventWatcher_4(string path, FileEventType mask,
+                                    FileEventCallback callback, any userdata);
+FileEventWatcher FileEventWatcher_5(string path, FileEventType mask,
+                                    const FileWatchProps *props,
+                                    FileWatchCallback callback, any userdata);
 #define FileEventWatcher(...) CONSTRUCTOR_DISPATCH(FileEventWatcher, __VA_ARGS__)
 
-bool FileEventWatcher_setProps(FileEventWatcher *watcher, const FileWatchProps *props);
-FileWatchProps FileEventWatcher_getProps(const FileEventWatcher *watcher);
-string FileEventWatcher_getPath(const FileEventWatcher *watcher);
-FileEventType FileEventWatcher_getMask(const FileEventWatcher *watcher);
-bool FileEventWatcher_isRunning(const FileEventWatcher *watcher);
-bytes FileEventWatcher_pendingCount(const FileEventWatcher *watcher);
-bool FileEventWatcher_matchesPath(const FileEventWatcher *watcher, string path, bool isDir);
-bool FileEventWatcher_pushSynthetic(FileEventWatcher *watcher, string path,
+bool FileEventWatcher_setProps(FileEventWatcher watcher, const FileWatchProps *props);
+FileWatchProps FileEventWatcher_getProps(FileEventWatcher watcher);
+string FileEventWatcher_getPath(FileEventWatcher watcher);
+FileEventType FileEventWatcher_getMask(FileEventWatcher watcher);
+bool FileEventWatcher_isRunning(FileEventWatcher watcher);
+bytes FileEventWatcher_pendingCount(FileEventWatcher watcher);
+bool FileEventWatcher_matchesPath(FileEventWatcher watcher, string path, bool isDir);
+bool FileEventWatcher_pushSynthetic(FileEventWatcher watcher, string path,
                                     FileEventType type, bool isDir);
 
-bool FileEventWatcher_start(FileEventWatcher *watcher);
+bool FileEventWatcher_start(FileEventWatcher watcher);
 
-fn FileEventWatcher_stop(FileEventWatcher *watcher);
+fn FileEventWatcher_stop(FileEventWatcher watcher);
 
-fn FileEventWatcher_pump(FileEventWatcher *watcher);
+fn FileEventWatcher_pump(FileEventWatcher watcher);
 
-fn FileEventWatcher_destroy(FileEventWatcher *watcher);
+fn FileEventWatcher_releaseBacking(FileEventWatcher watcher);
+#define FileEventWatcher_destroy(obj) ({ FileEventWatcher_releaseBacking(obj); Object_free(obj); })
 
 
 fn HotFileSys_init();

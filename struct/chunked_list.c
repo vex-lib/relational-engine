@@ -137,6 +137,43 @@
  * ============================================================================
  */
 
+;;GETTER
+static inline const ListOps *clList_ops(const ListData *x)
+{
+    return (*x).ops;
+}
+
+;;GETTER
+static inline MemoryArena *clList_arena(const ListData *x)
+{
+    return (*x).arena;
+}
+
+;;GETTER
+static inline ElementLayout clList_layout(const ListData *x)
+{
+    return (*x).layout;
+}
+
+;;GETTER
+static inline ListKind clOps_kind(const ListOps *ops)
+{
+    return (*ops).kind;
+}
+
+;;GETTER
+static inline ListData *clObj_base(ChunkedListData *obj)
+{
+    return &(*obj).base;
+}
+
+;;GETTER
+static inline const ListData *clObj_baseConst(const ChunkedListData *obj)
+{
+    return &(*obj).base;
+}
+
+
 /**
  * Growth gate bound (the Bounded Wait Law): 100ms is ~6 frames of slack and
  * only expires when another thread is wedged, never on a healthy path.
@@ -200,134 +237,134 @@ static u32 pageLeafRows(bytes stride) {
 }
 
 ;;GETTER
-static const Collection *ChunkedList_collection(const ChunkedList *self)
+static const CollectionData *ChunkedList_collection(const ChunkedListData *self)
 {
-    return (const Collection*) self;
+    return (const CollectionData*) self;
 }
 
 ;;GETTER
-static Collection *ChunkedList_collectionMut(ChunkedList *self)
+static CollectionData *ChunkedList_collectionMut(ChunkedListData *self)
 {
-    return (Collection*) self;
+    return (CollectionData*) self;
 }
 
 ;;GETTER
-static const _Atomic(any) *ChunkedList_directoryPtr(const ChunkedList *self) {
+static const _Atomic(any) *ChunkedList_directoryPtr(const ChunkedListData *self) {
     return &(*self).directory;
 }
 
 ;;GETTER
-static _Atomic(any) *ChunkedList_directoryMut(ChunkedList *self) {
+static _Atomic(any) *ChunkedList_directoryMut(ChunkedListData *self) {
     return &(*self).directory;
 }
 
 ;;GETTER
-static const _Atomic u32 *ChunkedList_chunkCountPtr(const ChunkedList *self) {
+static const _Atomic u32 *ChunkedList_chunkCountPtr(const ChunkedListData *self) {
     return &(*self).chunkCount;
 }
 
 ;;GETTER
-static _Atomic u32 *ChunkedList_chunkCountMut(ChunkedList *self) {
+static _Atomic u32 *ChunkedList_chunkCountMut(ChunkedListData *self) {
     return &(*self).chunkCount;
 }
 
 ;;GETTER
-static const _Atomic u32 *ChunkedList_committedPtr(const ChunkedList *self) {
+static const _Atomic u32 *ChunkedList_committedPtr(const ChunkedListData *self) {
     return &(*self).committed;
 }
 
 ;;GETTER
-static _Atomic u32 *ChunkedList_committedMut(ChunkedList *self) {
+static _Atomic u32 *ChunkedList_committedMut(ChunkedListData *self) {
     return &(*self).committed;
 }
 
 ;;GETTER
-static u32 ChunkedList_rowsPerChunk(const ChunkedList *self) {
+static u32 ChunkedList_rowsPerChunk(const ChunkedListData *self) {
     return (*self).rowsPerChunk;
 }
 
 ;;GETTER
-static u32 ChunkedList_rowShift(const ChunkedList *self) {
+static u32 ChunkedList_rowShift(const ChunkedListData *self) {
     return (*self).rowShift;
 }
 
 ;;GETTER
-static u32 ChunkedList_rowMask(const ChunkedList *self) {
+static u32 ChunkedList_rowMask(const ChunkedListData *self) {
     return (*self).rowMask;
 }
 
 ;;GETTER
-static u32 ChunkedList_chunkBytes(const ChunkedList *self) {
+static u32 ChunkedList_chunkBytes(const ChunkedListData *self) {
     return (*self).chunkBytes;
 }
 
 ;;GETTER
-static u32 ChunkedList_levels(const ChunkedList *self) {
+static u32 ChunkedList_levels(const ChunkedListData *self) {
     return (*self).levels;
 }
 
 ;;GETTER
-static u32 *ChunkedList_radices(const ChunkedList *self) {
+static u32 *ChunkedList_radices(const ChunkedListData *self) {
     return (*self).radices;
 }
 
 ;;GETTER
-static u32 *ChunkedList_shifts(const ChunkedList *self) {
+static u32 *ChunkedList_shifts(const ChunkedListData *self) {
     return (*self).shifts;
 }
 
 ;;GETTER
-static u32 *ChunkedList_masks(const ChunkedList *self) {
+static u32 *ChunkedList_masks(const ChunkedListData *self) {
     return (*self).masks;
 }
 
 ;;GETTER
-static SpinLock *ChunkedList_lockMut(ChunkedList *self) {
+static SpinLock *ChunkedList_lockMut(ChunkedListData *self) {
     return &(*self).lock;
 }
 
 ;;SETTER
-static fn ChunkedList_setRowsPerChunk(ChunkedList *self, u32 rowsPerChunk) {
+static fn ChunkedList_setRowsPerChunk(ChunkedListData *self, u32 rowsPerChunk) {
     (*self).rowsPerChunk = rowsPerChunk;
 }
 
 ;;SETTER
-static fn ChunkedList_setRowShift(ChunkedList *self, u32 rowShift) {
+static fn ChunkedList_setRowShift(ChunkedListData *self, u32 rowShift) {
     (*self).rowShift = rowShift;
 }
 
 ;;SETTER
-static fn ChunkedList_setRowMask(ChunkedList *self, u32 rowMask) {
+static fn ChunkedList_setRowMask(ChunkedListData *self, u32 rowMask) {
     (*self).rowMask = rowMask;
 }
 
 ;;SETTER
-static fn ChunkedList_setChunkBytesRaw(ChunkedList *self, u32 chunkBytes) {
+static fn ChunkedList_setChunkBytesRaw(ChunkedListData *self, u32 chunkBytes) {
     (*self).chunkBytes = chunkBytes;
 }
 
 ;;SETTER
-static fn ChunkedList_setLevels(ChunkedList *self, u32 levels) {
+static fn ChunkedList_setLevels(ChunkedListData *self, u32 levels) {
     (*self).levels = levels;
 }
 
 ;;SETTER
-static fn ChunkedList_setRadices(ChunkedList *self, u32 *radices) {
+static fn ChunkedList_setRadices(ChunkedListData *self, u32 *radices) {
     (*self).radices = radices;
 }
 
 ;;SETTER
-static fn ChunkedList_setShifts(ChunkedList *self, u32 *shifts) {
+static fn ChunkedList_setShifts(ChunkedListData *self, u32 *shifts) {
     (*self).shifts = shifts;
 }
 
 ;;SETTER
-static fn ChunkedList_setMasks(ChunkedList *self, u32 *masks) {
+static fn ChunkedList_setMasks(ChunkedListData *self, u32 *masks) {
     (*self).masks = masks;
 }
 
 ;;SETTER
-static fn ChunkedList_setLock(ChunkedList *self, SpinLock lock) {
+static fn ChunkedList_setLock(ChunkedListData *self, SpinLock lock) {
     (*self).lock = lock;
 }
 
@@ -363,46 +400,46 @@ static fn ChunkDir_setPad(ChunkDir *dir, u32 pad) {
 }
 
 ;;GETTER
-static u32 ClColl_stride(const Collection *coll) {
+static u32 ClColl_stride(const CollectionData *coll) {
     return (*coll).stride;
 }
 
 ;;GETTER
-static u32 ClColl_elementClass(const Collection *coll) {
+static u32 ClColl_elementClass(const CollectionData *coll) {
     return (*coll).elementClass;
 }
 
 ;;SETTER
-static fn ClColl_setActiveCount(Collection *c, u32 activeCount)
+static fn ClColl_setActiveCount(CollectionData *c, u32 activeCount)
 {
     (*c).activeCount = activeCount;
 }
 
 ;;SETTER
-static fn ClColl_setElementClass(Collection *c, u32 elementClass)
+static fn ClColl_setElementClass(CollectionData *c, u32 elementClass)
 {
     (*c).elementClass = elementClass;
 }
 
 ;;SETTER
-static fn ClColl_setCapacity(Collection *c, u32 capacity)
+static fn ClColl_setCapacity(CollectionData *c, u32 capacity)
 {
     (*c).capacity = capacity;
 }
 
-static ChunkDir *directoryOf(const ChunkedList *self) {
+static ChunkDir *directoryOf(const ChunkedListData *self) {
     return (ChunkDir*) atomic_load_explicit(ChunkedList_directoryPtr(self), memory_order_acquire);
 }
 
 /** Shift/mask digit at a depth. Depth 0 (the root) is unmasked: it is growable. */
-static inline u32 digitOf(const ChunkedList *self, u32 index, u32 depth) {
+static inline u32 digitOf(const ChunkedListData *self, u32 index, u32 depth) {
     u32 v = index >> ChunkedList_shifts(self)[depth];
 
     return depth == 0u ? v : (v & ChunkedList_masks(self)[depth]);
 }
 
 /** Lock-free leaf resolve by row index (no offset): null when not published yet. */
-static u8 *leafAtRow(const ChunkedList *self, u32 index) {
+static u8 *leafAtRow(const ChunkedListData *self, u32 index) {
     ChunkDir *dir = directoryOf(self);
 
     if (!dir) 
@@ -439,13 +476,13 @@ static u8 *leafAtRow(const ChunkedList *self, u32 index) {
  * Callers bound index by the committed count first; the committed store lands
  * only after the leaf publish, so index < committed implies non-null here.
  */
-static u8 *rowAt(const ChunkedList *self, u32 index) {
+static u8 *rowAt(const ChunkedListData *self, u32 index) {
     u8 *leaf = leafAtRow(self, index);
 
     if (!leaf) 
         return nullptr;
 
-    const Collection *coll = ChunkedList_collection(self);
+    const CollectionData *coll = ChunkedList_collection(self);
 
     bytes stride = ClColl_stride(coll);
 
@@ -457,8 +494,8 @@ static u8 *rowAt(const ChunkedList *self, u32 index) {
  * link is naturally aligned. The link is written once (when the next leaf is
  * created) and read with acquire/release.
  */
-static bytes leafLinkOffset(const ChunkedList *self) {
-    const Collection *coll = ChunkedList_collection(self);
+static bytes leafLinkOffset(const ChunkedListData *self) {
+    const CollectionData *coll = ChunkedList_collection(self);
 
     bytes rowsBytes = (bytes)ChunkedList_rowsPerChunk(self) * (bytes)ClColl_stride(coll);
 
@@ -469,14 +506,14 @@ static bytes leafLinkOffset(const ChunkedList *self) {
  * Allocate + zero one node at `depth`: an internal pointer array, or a leaf of
  * rows at the deepest depth (plus the tail link).
  */
-static u8 *nodeAlloc(const ChunkedList *self, u32 depth)
+static u8 *nodeAlloc(const ChunkedListData *self, u32 depth)
 {
     u32 radix = ChunkedList_radices(self)[depth];
-    MemoryArena *arena = List_arena((const List*) self);
+    MemoryArena *arena = clList_arena(clObj_baseConst(self));
 
     if(depth == ChunkedList_levels(self) - 1u) {
         bytes Bytes = leafLinkOffset(self) + (bytes) VEX_CHUNKED_LINK_BYTES;
-        const Collection *coll = ChunkedList_collection(self);
+        const CollectionData *coll = ChunkedList_collection(self);
         u64 chunkType = Type_make(PROJ_VEXSPOKE, FORM_ARRAY, ClColl_elementClass(coll));
         u8 *leaf = (u8*) MemoryArena_alloc(arena, chunkType, Bytes);
 
@@ -500,7 +537,7 @@ static u8 *nodeAlloc(const ChunkedList *self, u32 depth)
  * valid forever (the arraycopy of the cold path, node pointers only). Gate
  * held by the caller: exactly one grower, so chunkCount only moves here.
  */
-static bool dirGrow(ChunkedList *self)
+static bool dirGrow(ChunkedListData *self)
 {
     ChunkDir *old = directoryOf(self);
     u32 oldCap = old ? ChunkDir_capacity(old) : 0u;
@@ -510,11 +547,11 @@ static bool dirGrow(ChunkedList *self)
 
     u32 newCap = oldCap == 0u ? VEX_CHUNKED_DIR_INIT : oldCap * 2u;
     bytes Bytes = sizeof(ChunkDir) + (bytes) newCap * sizeof(_Atomic(u8*));
-    MemoryArena *arena = List_arena((const List*) self);
+    MemoryArena *arena = clList_arena(clObj_baseConst(self));
     ChunkDir *next = (ChunkDir*) MemoryArena_alloc(arena, TYPE_CHUNKED_LIST, Bytes);
 
     if(!next) {
-        (discard) Collection_reportExhaustion(ChunkedList_collectionMut(self), Bytes);
+        (discard) collection_reportExhaustion(ChunkedList_collectionMut(self), Bytes);
 
         return false;
     }
@@ -538,7 +575,7 @@ static bool dirGrow(ChunkedList *self)
 }
 
 /** Grow the root until depth-1 slot `slot` exists. Gate held. */
-static bool ensureRootSlotLocked(ChunkedList *self, u32 slot) {
+static bool ensureRootSlotLocked(ChunkedListData *self, u32 slot) {
     ChunkDir *dir = directoryOf(self);
 
     while (!dir || slot >= ChunkDir_capacity(dir)) {
@@ -558,7 +595,7 @@ static bool ensureRootSlotLocked(ChunkedList *self, u32 slot) {
  * Create + publish one leaf, walking (and creating) its internal path. Gate
  * held by the caller. Rows are zeroed before publish (acquire/release handoff).
  */
-static bool chunkAddLocked(ChunkedList *self) {
+static bool chunkAddLocked(ChunkedListData *self) {
     u32 leafIndex = atomic_load(ChunkedList_chunkCountMut(self));
 
     if (leafIndex == UINT32_MAX) 
@@ -630,7 +667,7 @@ static bool chunkAddLocked(ChunkedList *self) {
 
     u64 cap = ((u64)leafIndex + 1u) * (u64)ChunkedList_rowsPerChunk(self);
 
-    Collection *c = (Collection*) self;
+    CollectionData *c = (CollectionData*) self;
 
     ClColl_setCapacity(c, cap > (u64)UINT32_MAX ? UINT32_MAX : (u32)cap);
 
@@ -638,7 +675,7 @@ static bool chunkAddLocked(ChunkedList *self) {
 }
 
 /** Growth gate body: publish leaves until `needChunks` exist. Gate held. */
-static bool ensureChunksLocked(ChunkedList *self, u32 needChunks) {
+static bool ensureChunksLocked(ChunkedListData *self, u32 needChunks) {
     while (atomic_load(ChunkedList_chunkCountMut(self)) < needChunks) 
         if (!chunkAddLocked(self)) 
             return false;
@@ -646,7 +683,7 @@ static bool ensureChunksLocked(ChunkedList *self, u32 needChunks) {
 }
 
 /** Growth gate: bounded 100ms try-lock, drop-degrade false on contention or OOM. */
-static bool ensureChunks(ChunkedList *self, u32 needChunks) {
+static bool ensureChunks(ChunkedListData *self, u32 needChunks) {
     if (needChunks <= atomic_load(ChunkedList_chunkCountMut(self))) 
         return true;
 
@@ -661,7 +698,7 @@ static bool ensureChunks(ChunkedList *self, u32 needChunks) {
 }
 
 /** Recompute the shift/mask tables from radices (geometry change, gate held). */
-static fn recomputeGeometry(ChunkedList *self) {
+static fn recomputeGeometry(ChunkedListData *self) {
     u32 levels = ChunkedList_levels(self);
 
     u32 *radices = ChunkedList_radices(self);
@@ -693,13 +730,103 @@ static ListOps s_chunkedListOps;
 static SpinLock s_chunkedListOpsLock = SPIN_LOCK_INIT;
 static atomic_bool s_chunkedListOpsReady = false;
 
-static bool chunkedListInsertBytes(List *self, bytes index, const_any src, bytes elemBytes)
+static bool chunkedListIsKind(const ListData *self)
 {
-    if(!ChunkedList_isChunkedList(self) || !src)
+    if(!self)
         return false;
 
-    if(index == (bytes) ChunkedList_size((const ChunkedList*) self))
-        return ChunkedList_addBytes(self, src, elemBytes);
+    const ListOps *ops = clList_ops(self);
+
+    if(!ops)
+        return false;
+
+    return clOps_kind(ops) == LIST_KIND_CHUNKED;
+}
+
+static u32 chunkedListSizeRaw(const ChunkedListData *self);
+static u32 chunkedListCapacityRaw(const ChunkedListData *self);
+static bool chunkedListReserveRaw(ChunkedListData *self, u32 rows);
+static u8 *chunkedListAddSlotRaw(ChunkedListData *self);
+static u8 *chunkedListSlotRaw(const ChunkedListData *self, u32 index);
+
+static any chunkedListGetRaw(const ListData *self, bytes index)
+{
+    if(!chunkedListIsKind(self))
+        return nullptr;
+
+    if(index > (bytes) UINT32_MAX)
+        return nullptr;
+
+    return chunkedListSlotRaw((const ChunkedListData*) self, (u32) index);
+}
+
+static any chunkedListEmplaceRaw(ListData *self)
+{
+    if(!chunkedListIsKind(self))
+        return nullptr;
+
+    return chunkedListAddSlotRaw((ChunkedListData*) self);
+}
+
+static bool chunkedListAddBytesRaw(ListData *self, const_any src, bytes elemBytes)
+{
+    if(!chunkedListIsKind(self) || !src)
+        return false;
+
+    bytes stride = ElementLayout_stride(clList_layout(self));
+
+    if(elemBytes != stride) {
+        THROW("ChunkedList_add: value width %zu does not match '%s' stride %zu",
+              elemBytes,
+              ElementLayout_typeName(clList_layout(self)),
+              stride);
+
+        return false;
+    }
+
+    any slot = chunkedListAddSlotRaw((ChunkedListData*) self);
+
+    if(!slot)
+        return false;
+
+    memcpy(slot, src, stride);
+
+    return true;
+}
+
+static bool chunkedListSetBytesRaw(ListData *self, bytes index, const_any src, bytes elemBytes)
+{
+    if(!chunkedListIsKind(self) || !src)
+        return false;
+
+    bytes stride = ElementLayout_stride(clList_layout(self));
+
+    if(elemBytes != stride) {
+        THROW("ChunkedList_set: value width %zu does not match '%s' stride %zu",
+              elemBytes,
+              ElementLayout_typeName(clList_layout(self)),
+              stride);
+
+        return false;
+    }
+
+    any slot = chunkedListGetRaw(self, index);
+
+    if(!slot)
+        return false;
+
+    memcpy(slot, src, stride);
+
+    return true;
+}
+
+static bool chunkedListInsertBytes(ListData *self, bytes index, const_any src, bytes elemBytes)
+{
+    if(!chunkedListIsKind(self) || !src)
+        return false;
+
+    if(index == (bytes) chunkedListSizeRaw((const ChunkedListData*) self))
+        return chunkedListAddBytesRaw(self, src, elemBytes);
 
     THROW("ChunkedList: mid-list insert at index %zu is unsupported on never-moved paged storage",
           index);
@@ -707,9 +834,9 @@ static bool chunkedListInsertBytes(List *self, bytes index, const_any src, bytes
     return false;
 }
 
-static bool chunkedListRemoveAt(List *self, bytes index)
+static bool chunkedListRemoveAt(ListData *self, bytes index)
 {
-    if(!ChunkedList_isChunkedList(self))
+    if(!chunkedListIsKind(self))
         return false;
 
     THROW("ChunkedList: remove at index %zu is unsupported on never-moved paged storage",
@@ -718,50 +845,50 @@ static bool chunkedListRemoveAt(List *self, bytes index)
     return false;
 }
 
-static fn chunkedListClear(List *self)
+static fn chunkedListClear(ListData *self)
 {
-    if(!ChunkedList_isChunkedList(self))
+    if(!chunkedListIsKind(self))
         return;
 
     THROW("ChunkedList: clear is unsupported on never-moved paged storage; free and recreate instead");
 }
 
-static bool chunkedListReserveList(List *self, bytes minCapacity)
+static bool chunkedListReserveList(ListData *self, bytes minCapacity)
 {
-    if(!ChunkedList_isChunkedList(self))
+    if(!chunkedListIsKind(self))
         return false;
 
     if(minCapacity > (bytes) UINT32_MAX) {
-        (discard) Collection_reportExhaustion((Collection*) self, minCapacity);
+        (discard) collection_reportExhaustion((CollectionData*) self, minCapacity);
 
         return false;
     }
 
-    return ChunkedList_reserve((ChunkedList*) self, (u32) minCapacity);
+    return chunkedListReserveRaw((ChunkedListData*) self, (u32) minCapacity);
 }
 
-static bytes chunkedListCountList(const List *self)
+static bytes chunkedListCountList(const ListData *self)
 {
-    if(!ChunkedList_isChunkedList(self))
+    if(!chunkedListIsKind(self))
         return 0;
 
-    return (bytes) ChunkedList_size((const ChunkedList*) self);
+    return (bytes) chunkedListSizeRaw((const ChunkedListData*) self);
 }
 
-static bytes chunkedListCapacityList(const List *self)
+static bytes chunkedListCapacityList(const ListData *self)
 {
-    if(!ChunkedList_isChunkedList(self))
+    if(!chunkedListIsKind(self))
         return 0;
 
-    return (bytes) ChunkedList_capacity((const ChunkedList*) self);
+    return (bytes) chunkedListCapacityRaw((const ChunkedListData*) self);
 }
 
-static fn chunkedListDestroyList(List *self)
+static fn chunkedListDestroyList(ListData *self)
 {
     if(!self)
         return;
 
-    ChunkedList_free((ChunkedList*) self);
+    ChunkedList_releaseBackingRaw(self);
 }
 
 static const ListOps *chunkedListOps()
@@ -774,10 +901,10 @@ static const ListOps *chunkedListOps()
     if(!atomic_load_explicit(&s_chunkedListOpsReady, memory_order_relaxed)) {
         ListOps_setKind(&s_chunkedListOps, LIST_KIND_CHUNKED);
         ListOps_setKindName(&s_chunkedListOps, "ChunkedList");
-        ListOps_setGet(&s_chunkedListOps, ChunkedList_get);
-        ListOps_setSetBytes(&s_chunkedListOps, ChunkedList_setBytes);
-        ListOps_setEmplace(&s_chunkedListOps, ChunkedList_emplace);
-        ListOps_setAddBytes(&s_chunkedListOps, ChunkedList_addBytes);
+        ListOps_setGet(&s_chunkedListOps, chunkedListGetRaw);
+        ListOps_setSetBytes(&s_chunkedListOps, chunkedListSetBytesRaw);
+        ListOps_setEmplace(&s_chunkedListOps, chunkedListEmplaceRaw);
+        ListOps_setAddBytes(&s_chunkedListOps, chunkedListAddBytesRaw);
         ListOps_setInsertBytes(&s_chunkedListOps, chunkedListInsertBytes);
         ListOps_setRemoveAt(&s_chunkedListOps, chunkedListRemoveAt);
         ListOps_setClear(&s_chunkedListOps, chunkedListClear);
@@ -797,7 +924,7 @@ static const ListOps *chunkedListOps()
  * Shared builder: allocate the struct + geometry tables in targetArena and bind
  * the polymorphic List header. `chunkBytes` 0 derives the leaf byte size from rows*stride.
  */
-static ChunkedList *buildPagedLayout(u32 elementClass, ElementLayout layout, const u32 *radixIn, u32 levels, u32 chunkBytes, MemoryArena *arena)
+static ChunkedListData *buildPagedLayout(u32 elementClass, ElementLayout layout, const u32 *radixIn, u32 levels, u32 chunkBytes, MemoryArena *arena)
 {
     if(!ElementLayout_isValid(layout)) {
         THROW("ChunkedList: invalid layout for '%s' (stride=%zu, align=%zu)",
@@ -821,23 +948,23 @@ static ChunkedList *buildPagedLayout(u32 elementClass, ElementLayout layout, con
     if(!targetArena)
         return nullptr;
 
-    ChunkedList *self = (ChunkedList*) MemoryArena_alloc(targetArena, TYPE_CHUNKED_LIST, sizeof(ChunkedList));
+    ChunkedListData *self = (ChunkedListData*) MemoryArena_alloc(targetArena, TYPE_CHUNKED_LIST, sizeof(ChunkedListData));
 
     if(!self) {
-        (discard) Struct_reportConstructionExhaustion("chunked_list", sizeof(ChunkedList));
+        (discard) Struct_reportConstructionExhaustion("chunked_list", sizeof(ChunkedListData));
 
         return nullptr;
     }
 
     memset(self, 0, sizeof(*self));
 
-    if(!List_initBase((List*) self, TYPE_CHUNKED_LIST, chunkedListOps(), layout, targetArena)) {
+    if(!List_initBase((ListData*) self, TYPE_CHUNKED_LIST, chunkedListOps(), layout, targetArena)) {
         (discard) MemoryArena_free(targetArena, self);
 
         return nullptr;
     }
 
-    ClColl_setElementClass((Collection*) self, elementClass);
+    ClColl_setElementClass((CollectionData*) self, elementClass);
 
     u32 *radices = (u32*) MemoryArena_alloc(targetArena, TYPE_CHUNKED_LIST, (bytes) levels * sizeof(u32));
     u32 *shifts = (u32*) MemoryArena_alloc(targetArena, TYPE_CHUNKED_LIST, (bytes) levels * sizeof(u32));
@@ -890,7 +1017,7 @@ static ChunkedList *buildPagedLayout(u32 elementClass, ElementLayout layout, con
     return self;
 }
 
-static ChunkedList *buildRadixLayout(u32 elementClass, ElementLayout layout, const i32 *radices, bytes count, MemoryArena *arena)
+static ChunkedListData *buildRadixLayout(u32 elementClass, ElementLayout layout, const i32 *radices, bytes count, MemoryArena *arena)
 {
     if(!ElementLayout_isValid(layout)) {
         THROW("ChunkedList: invalid layout for '%s' (stride=%zu, align=%zu)",
@@ -960,14 +1087,14 @@ static ChunkedList *buildRadixLayout(u32 elementClass, ElementLayout layout, con
         }
     }
 
-    ChunkedList *self = buildPagedLayout(elementClass, layout, shape, levels, 0u, targetArena);
+    ChunkedListData *self = buildPagedLayout(elementClass, layout, shape, levels, 0u, targetArena);
     (discard) MemoryArena_free(targetArena, shape);
 
     return self;
 }
 
 ;;CONSTRUCTOR
-List *ChunkedList_newLayout(ElementLayout layout, u32 chunkBytes, MemoryArena *arena)
+List ChunkedList_newLayout(ElementLayout layout, u32 chunkBytes, MemoryArena *arena)
 {
     if(!ElementLayout_isValid(layout)) {
         THROW("ChunkedList: invalid layout for '%s' (stride=%zu, align=%zu)",
@@ -975,7 +1102,7 @@ List *ChunkedList_newLayout(ElementLayout layout, u32 chunkBytes, MemoryArena *a
               ElementLayout_stride(layout),
               ElementLayout_alignment(layout));
 
-        return nullptr;
+        return List_zero();
     }
 
     u32 resolvedChunkBytes = chunkBytes == 0u ? VEX_CHUNKED_PAGE_BYTES : chunkBytes;
@@ -986,18 +1113,32 @@ List *ChunkedList_newLayout(ElementLayout layout, u32 chunkBytes, MemoryArena *a
     u32 rows = pow2Rows(ElementLayout_stride(layout), resolvedChunkBytes);
     u32 radixIn[2] = { VEX_CHUNKED_DIR_INIT, rows };
 
-    return (List*) buildPagedLayout(ID_CHUNKED_LIST, layout, radixIn, 2u, resolvedChunkBytes, arena);
+    ChunkedListData *data = buildPagedLayout(ID_CHUNKED_LIST, layout, radixIn, 2u, resolvedChunkBytes, arena);
+    if(!data)
+        return List_zero();
+
+    List out;
+    out.id = TYPE_CHUNKED_LIST;
+    out.pointer = clObj_base(data);
+    return out;
 }
 
 ;;CONSTRUCTOR
-List *ChunkedList_newRadix(ElementLayout layout, const i32 *radices, bytes count, MemoryArena *arena)
+List ChunkedList_newRadix(ElementLayout layout, const i32 *radices, bytes count, MemoryArena *arena)
 {
-    return (List*) buildRadixLayout(ID_CHUNKED_LIST, layout, radices, count, arena);
+    ChunkedListData *data = buildRadixLayout(ID_CHUNKED_LIST, layout, radices, count, arena);
+    if(!data)
+        return List_zero();
+
+    List out;
+    out.id = TYPE_CHUNKED_LIST;
+    out.pointer = clObj_base(data);
+    return out;
 }
 
 /** The 2-level byte-budget form (the historical shape). */
 ;;CONSTRUCTOR
-ChunkedList *ChunkedList_3(u32 elementClass, u32 stride, u32 chunkBytes)
+ChunkedList ChunkedList_3(u32 elementClass, u32 stride, u32 chunkBytes)
 {
     if(stride == 0u)
         stride = (u32) Stride_get(elementClass);
@@ -1012,11 +1153,18 @@ ChunkedList *ChunkedList_3(u32 elementClass, u32 stride, u32 chunkBytes)
     u32 radixIn[2] = { VEX_CHUNKED_DIR_INIT, rows };
     ElementLayout layout = ElementLayout_make((bytes) stride, 0, "ChunkedRow");
 
-    return buildPagedLayout(elementClass, layout, radixIn, 2u, chunkBytes, Re_arena());
+    ChunkedListData *data = buildPagedLayout(elementClass, layout, radixIn, 2u, chunkBytes, Re_arena());
+    if(!data)
+        return ChunkedList_zero();
+
+    ChunkedList out;
+    out.id = TYPE_CHUNKED_LIST;
+    out.pointer = data;
+    return out;
 }
 
 /** Recursive teardown: free a depth-`depth` object and everything under it. */
-static fn freeSubtree(u8 *node, const ChunkedList *self, MemoryArena *arena, u32 depth)
+static fn freeSubtree(u8 *node, const ChunkedListData *self, MemoryArena *arena, u32 depth)
 {
     if(!node)
         return;
@@ -1039,19 +1187,19 @@ static fn freeSubtree(u8 *node, const ChunkedList *self, MemoryArena *arena, u32
 /** CONSTRUCTORS */
 
 ;;CONSTRUCTOR
-ChunkedList *ChunkedList_1(u32 elementClass)
+ChunkedList ChunkedList_1(u32 elementClass)
 {
     return ChunkedList_3(elementClass, (u32) Stride_get(elementClass), VEX_CHUNKED_BYTES_DEFAULT);
 }
 
 ;;CONSTRUCTOR
-ChunkedList *ChunkedList_2(u32 elementClass, u32 chunkBytes)
+ChunkedList ChunkedList_2(u32 elementClass, u32 chunkBytes)
 {
     return ChunkedList_3(elementClass, (u32) Stride_get(elementClass), chunkBytes);
 }
 
 ;;CONSTRUCTOR
-ChunkedList *ChunkedList_paged(u32 elementClass, u32 stride, const i32 *radices, bytes count)
+ChunkedList ChunkedList_paged(u32 elementClass, u32 stride, const i32 *radices, bytes count)
 {
     if(stride == 0u)
         stride = (u32) Stride_get(elementClass);
@@ -1061,95 +1209,68 @@ ChunkedList *ChunkedList_paged(u32 elementClass, u32 stride, const i32 *radices,
 
     ElementLayout layout = ElementLayout_make((bytes) stride, 0, "ChunkedRow");
 
-    return buildRadixLayout(elementClass, layout, radices, count, Re_arena());
+    ChunkedListData *data = buildRadixLayout(elementClass, layout, radices, count, Re_arena());
+    if(!data)
+        return ChunkedList_zero();
+
+    ChunkedList out;
+    out.id = TYPE_CHUNKED_LIST;
+    out.pointer = data;
+    return out;
 }
 
-bool ChunkedList_isChunkedList(const List *self)
+bool ChunkedList_isChunkedList(List self)
 {
-    if(!self)
+    ListData *x = self.pointer;
+    if(!x || x == FREED)
         return false;
 
-    return List_kind(self) == LIST_KIND_CHUNKED;
+    return chunkedListIsKind(x);
 }
 
 ;;HOTCODE
-any ChunkedList_get(const List *self, bytes index)
+any ChunkedList_get(List self, bytes index)
 {
-    if(!ChunkedList_isChunkedList(self))
+    ListData *x = self.pointer;
+    if(!x || x == FREED)
         return nullptr;
 
-    if(index > (bytes) UINT32_MAX)
+    return chunkedListGetRaw(x, index);
+}
+
+any ChunkedList_emplace(List self)
+{
+    ListData *x = self.pointer;
+    if(!x || x == FREED)
         return nullptr;
 
-    return ChunkedList_slot((const ChunkedList*) self, (u32) index);
+    return chunkedListEmplaceRaw(x);
 }
 
-any ChunkedList_emplace(List *self)
+bool ChunkedList_addBytes(List self, const_any src, bytes elemBytes)
 {
-    if(!ChunkedList_isChunkedList(self))
-        return nullptr;
+    ListData *x = self.pointer;
+    if(!x || x == FREED)
+        return false;
 
-    return ChunkedList_addSlot((ChunkedList*) self);
+    return chunkedListAddBytesRaw(x, src, elemBytes);
 }
 
-bool ChunkedList_addBytes(List *self, const_any src, bytes elemBytes)
+bool ChunkedList_setBytes(List self, bytes index, const_any src, bytes elemBytes)
 {
-    if(!ChunkedList_isChunkedList(self) || !src)
+    ListData *x = self.pointer;
+    if(!x || x == FREED)
         return false;
 
-    bytes stride = List_stride(self);
-
-    if(elemBytes != stride) {
-        THROW("ChunkedList_add: value width %zu does not match '%s' stride %zu",
-              elemBytes,
-              List_typeName(self),
-              stride);
-
-        return false;
-    }
-
-    any slot = ChunkedList_addSlot((ChunkedList*) self);
-
-    if(!slot)
-        return false;
-
-    memcpy(slot, src, stride);
-
-    return true;
+    return chunkedListSetBytesRaw(x, index, src, elemBytes);
 }
 
-bool ChunkedList_setBytes(List *self, bytes index, const_any src, bytes elemBytes)
-{
-    if(!ChunkedList_isChunkedList(self) || !src)
-        return false;
-
-    bytes stride = List_stride(self);
-
-    if(elemBytes != stride) {
-        THROW("ChunkedList_set: value width %zu does not match '%s' stride %zu",
-              elemBytes,
-              List_typeName(self),
-              stride);
-
-        return false;
-    }
-
-    any slot = ChunkedList_get(self, index);
-
-    if(!slot)
-        return false;
-
-    memcpy(slot, src, stride);
-
-    return true;
-}
-
-fn ChunkedList_toString(const List *self, utf8 *dest, bytes cap, bool *outTruncated)
+fn ChunkedList_toString(List self, utf8 *dest, bytes cap, bool *outTruncated)
 {
     List_toString(self, dest, cap, outTruncated);
 }
 
-fn ChunkedList_toStringStruct(const List *self, utf8 *dest, bytes cap, bool *outTruncated)
+fn ChunkedList_toStringStruct(List self, utf8 *dest, bytes cap, bool *outTruncated)
 {
     List_toStringStruct(self, dest, cap, outTruncated);
 }
@@ -1157,12 +1278,13 @@ fn ChunkedList_toStringStruct(const List *self, utf8 *dest, bytes cap, bool *out
 /** CORE FUNCTIONS */
 
 ;;DECONSTRUCT
-fn ChunkedList_free(ChunkedList *self)
+fn ChunkedList_releaseBackingRaw(any ptr)
 {
-    if(!self)
+    ChunkedListData *self = (ChunkedListData*) ptr;
+    if(!self || self == FREED)
         return;
 
-    MemoryArena *arena = List_arena((const List*) self);
+    MemoryArena *arena = clList_arena(clObj_baseConst(self));
     ChunkDir *dir = directoryOf(self);
 
     if(dir) {
@@ -1179,13 +1301,16 @@ fn ChunkedList_free(ChunkedList *self)
         dir = prev;
     }
 
+    atomic_store_explicit(ChunkedList_directoryMut(self), nullptr, memory_order_relaxed);
     (discard) MemoryArena_free(arena, ChunkedList_radices(self));
     (discard) MemoryArena_free(arena, ChunkedList_shifts(self));
     (discard) MemoryArena_free(arena, ChunkedList_masks(self));
-    (discard) MemoryArena_free(arena, self);
+    ChunkedList_setRadices(self, nullptr);
+    ChunkedList_setShifts(self, nullptr);
+    ChunkedList_setMasks(self, nullptr);
 }
 
-u8 *ChunkedList_addSlot(ChunkedList *self) {
+static u8 *chunkedListAddSlotRaw(ChunkedListData *self) {
     if (!self) 
         return nullptr;
 
@@ -1203,7 +1328,7 @@ u8 *ChunkedList_addSlot(ChunkedList *self) {
             row = rowAt(self, index);
 
             if (row) {
-                Collection *c = (Collection*) self;
+                CollectionData *c = (CollectionData*) self;
 
                 memset(row, 0, ClColl_stride(c));
 
@@ -1219,7 +1344,7 @@ u8 *ChunkedList_addSlot(ChunkedList *self) {
     return row;
 }
 
-bool ChunkedList_reserve(ChunkedList *self, u32 rows) {
+static bool chunkedListReserveRaw(ChunkedListData *self, u32 rows) {
     if (!self) 
         return false;
 
@@ -1228,19 +1353,20 @@ bool ChunkedList_reserve(ChunkedList *self, u32 rows) {
     return ensureChunks(self, needChunks);
 }
 
-bool ChunkedList_packInto(const ChunkedList *self, u8 *dest, bytes destCap, u32 *outRows, bool *outTruncated) {
+bool ChunkedList_packInto(ChunkedList selfHandle, u8 *dest, bytes destCap, u32 *outRows, bool *outTruncated) {
     if (outRows) 
         *outRows = 0u;
 
     if (outTruncated) 
         *outTruncated = false;
 
-    if (!self || !dest) 
+    ChunkedListData *self = selfHandle.pointer;
+    if (!self || self == FREED || !dest) 
         return false;
 
     u32 rows = atomic_load(ChunkedList_committedPtr(self));
 
-    const Collection *coll = ChunkedList_collection(self);
+    const CollectionData *coll = ChunkedList_collection(self);
 
     bytes stride = ClColl_stride(coll);
 
@@ -1277,7 +1403,7 @@ bool ChunkedList_packInto(const ChunkedList *self, u8 *dest, bytes destCap, u32 
     return !truncated;
 }
 
-u8 *ChunkedList_slot(const ChunkedList *self, u32 index) {
+static u8 *chunkedListSlotRaw(const ChunkedListData *self, u32 index) {
     if (!self) 
         return nullptr;
 
@@ -1287,7 +1413,7 @@ u8 *ChunkedList_slot(const ChunkedList *self, u32 index) {
     return rowAt(self, index);
 }
 
-u8 *ChunkedList_getChunk(const ChunkedList *self, u32 chunkIndex) {
+static u8 *chunkedListGetChunkRaw(const ChunkedListData *self, u32 chunkIndex) {
     if (!self) 
         return nullptr;
 
@@ -1299,7 +1425,15 @@ u8 *ChunkedList_getChunk(const ChunkedList *self, u32 chunkIndex) {
     return leafAtRow(self, chunkIndex << rowShift);
 }
 
-u8 *ChunkedList_nextChunk(const ChunkedList *self, const u8 *chunk) {
+u8 *ChunkedList_getChunk(ChunkedList self, u32 chunkIndex) {
+    ChunkedListData *x = self.pointer;
+    if (!x || x == FREED)
+        return nullptr;
+
+    return chunkedListGetChunkRaw(x, chunkIndex);
+}
+
+static u8 *chunkedListNextChunkRaw(const ChunkedListData *self, const u8 *chunk) {
     if (!self || !chunk) 
         return nullptr;
 
@@ -1308,18 +1442,27 @@ u8 *ChunkedList_nextChunk(const ChunkedList *self, const u8 *chunk) {
     return (u8*) atomic_load_explicit(link, memory_order_acquire);
 }
 
-fn ChunkedList_forEachChunk(const ChunkedList *self, ChunkedListChunkFn fn, any userdata) {
-    if (!self || !fn) 
+u8 *ChunkedList_nextChunk(ChunkedList self, const u8 *chunk) {
+    ChunkedListData *x = self.pointer;
+    if (!x || x == FREED)
+        return nullptr;
+
+    return chunkedListNextChunkRaw(x, chunk);
+}
+
+fn ChunkedList_forEachChunk(ChunkedList selfHandle, ChunkedListChunkFn fn, any userdata) {
+    ChunkedListData *self = selfHandle.pointer;
+    if (!self || self == FREED || !fn) 
         return;
 
-    u8 *chunk = ChunkedList_getChunk(self, 0u);
+    u8 *chunk = chunkedListGetChunkRaw(self, 0u);
 
     u32 index = 0u;
 
     while (chunk != nullptr) {
         fn(chunk, index, userdata);
 
-        chunk = ChunkedList_nextChunk(self, chunk);
+        chunk = chunkedListNextChunkRaw(self, chunk);
 
         index++;
     }
@@ -1327,8 +1470,9 @@ fn ChunkedList_forEachChunk(const ChunkedList *self, ChunkedListChunkFn fn, any 
 
 /** SETTERS */
 
-fn ChunkedList_setChunkBytes(ChunkedList *self, u32 chunkBytes) {
-    if (!self) 
+fn ChunkedList_setChunkBytes(ChunkedList selfHandle, u32 chunkBytes) {
+    ChunkedListData *self = selfHandle.pointer;
+    if (!self || self == FREED) 
         return;
 
     if (!SpinLock_tryLockTimeout(ChunkedList_lockMut(self), VEX_CHUNKED_LOCK_NANOS)) 
@@ -1338,7 +1482,7 @@ fn ChunkedList_setChunkBytes(ChunkedList *self, u32 chunkBytes) {
         if (chunkBytes < 16u) 
             chunkBytes = 16u;
 
-        const Collection *coll = ChunkedList_collection(self);
+        const CollectionData *coll = ChunkedList_collection(self);
 
         u32 rows = pow2Rows((bytes)ClColl_stride(coll), chunkBytes);
 
@@ -1354,18 +1498,14 @@ fn ChunkedList_setChunkBytes(ChunkedList *self, u32 chunkBytes) {
 
 /** GETTERS */
 
-u32 ChunkedList_size(const ChunkedList *self) {
+static u32 chunkedListSizeRaw(const ChunkedListData *self) {
     if (!self) 
         return 0u;
 
     return atomic_load(ChunkedList_committedPtr(self));
 }
 
-u32 ChunkedList_length(const ChunkedList *self) {
-    return ChunkedList_size(self);
-}
-
-u32 ChunkedList_capacity(const ChunkedList *self) {
+static u32 chunkedListCapacityRaw(const ChunkedListData *self) {
     if (!self) 
         return 0u;
 
@@ -1377,51 +1517,129 @@ u32 ChunkedList_capacity(const ChunkedList *self) {
     return (u32)cap;
 }
 
-bool ChunkedList_isEmpty(const ChunkedList *self) {
-    if (!self) 
+u8 *ChunkedList_addSlot(ChunkedList self)
+{
+    ChunkedListData *x = self.pointer;
+    if(!x || x == FREED)
+        return nullptr;
+
+    return chunkedListAddSlotRaw(x);
+}
+
+bool ChunkedList_reserve(ChunkedList self, u32 rows)
+{
+    ChunkedListData *x = self.pointer;
+    if(!x || x == FREED)
+        return false;
+
+    return chunkedListReserveRaw(x, rows);
+}
+
+u8 *ChunkedList_slot(ChunkedList self, u32 index)
+{
+    ChunkedListData *x = self.pointer;
+    if(!x || x == FREED)
+        return nullptr;
+
+    return chunkedListSlotRaw(x, index);
+}
+
+u32 ChunkedList_size(ChunkedList self)
+{
+    ChunkedListData *x = self.pointer;
+    if(!x || x == FREED)
+        return 0u;
+
+    return chunkedListSizeRaw(x);
+}
+
+u32 ChunkedList_length(ChunkedList self)
+{
+    return ChunkedList_size(self);
+}
+
+u32 ChunkedList_capacity(ChunkedList self)
+{
+    ChunkedListData *x = self.pointer;
+    if(!x || x == FREED)
+        return 0u;
+
+    return chunkedListCapacityRaw(x);
+}
+
+bool ChunkedList_isEmpty(ChunkedList self)
+{
+    ChunkedListData *x = self.pointer;
+    if(!x || x == FREED)
         return true;
 
-    return atomic_load(ChunkedList_committedPtr(self)) == 0u;
+    return atomic_load(ChunkedList_committedPtr(x)) == 0u;
 }
 
 ;;TEST
-u64 ChunkedList_exhaustionCount(const ChunkedList *self) {
-    return self ? Collection_exhaustionCount(ChunkedList_collection(self)) : 0;
+u64 ChunkedList_exhaustionCount(ChunkedList self)
+{
+    ChunkedListData *x = self.pointer;
+    if(!x || x == FREED)
+        return 0u;
+
+    return collection_exhaustionCount(ChunkedList_collection(x));
 }
 
-u32 ChunkedList_elementClassId(const ChunkedList *self) {
-    if (self == nullptr) 
-       return 0u;
+u32 ChunkedList_elementClassId(ChunkedList self)
+{
+    ChunkedListData *x = self.pointer;
+    if(!x || x == FREED)
+        return 0u;
 
-    const Collection *coll = ChunkedList_collection(self);
+    const CollectionData *coll = ChunkedList_collection(x);
 
     return ClColl_elementClass(coll);
 }
 
-u32 ChunkedList_stride(const ChunkedList *self) {
-    if (self == nullptr) 
-       return 0u;
+u32 ChunkedList_stride(ChunkedList self)
+{
+    ChunkedListData *x = self.pointer;
+    if(!x || x == FREED)
+        return 0u;
 
-    const Collection *coll = ChunkedList_collection(self);
+    const CollectionData *coll = ChunkedList_collection(x);
 
     return ClColl_stride(coll);
 }
 
-u32 ChunkedList_getChunkCount(const ChunkedList *self) {
-    if (!self) 
+u32 ChunkedList_getChunkCount(ChunkedList self)
+{
+    ChunkedListData *x = self.pointer;
+    if(!x || x == FREED)
         return 0u;
 
-    return atomic_load(ChunkedList_chunkCountPtr(self));
+    return atomic_load(ChunkedList_chunkCountPtr(x));
 }
 
-u32 ChunkedList_getRowsPerChunk(const ChunkedList *self) {
-    return self ? ChunkedList_rowsPerChunk(self) : 0u;
+u32 ChunkedList_getRowsPerChunk(ChunkedList self)
+{
+    ChunkedListData *x = self.pointer;
+    if(!x || x == FREED)
+        return 0u;
+
+    return ChunkedList_rowsPerChunk(x);
 }
 
-u32 ChunkedList_getChunkBytes(const ChunkedList *self) {
-    return self ? ChunkedList_chunkBytes(self) : 0u;
+u32 ChunkedList_getChunkBytes(ChunkedList self)
+{
+    ChunkedListData *x = self.pointer;
+    if(!x || x == FREED)
+        return 0u;
+
+    return ChunkedList_chunkBytes(x);
 }
 
-u32 ChunkedList_getLevels(const ChunkedList *self) {
-    return self ? ChunkedList_levels(self) : 0u;
+u32 ChunkedList_getLevels(ChunkedList self)
+{
+    ChunkedListData *x = self.pointer;
+    if(!x || x == FREED)
+        return 0u;
+
+    return ChunkedList_levels(x);
 }

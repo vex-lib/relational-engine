@@ -64,17 +64,25 @@ _Static_assert(sizeof(DequeNode) == 32u, "DequeNode header must be 32 bytes");
  * DequeNode *tailNode   - back node for LinkedDeque (nullptr on ArrayDeque)
  */
 ;;CLASSNAME("Deque")
-typedef struct Deque {
-    Collection collection;
+CLASS(Deque) {
+    CollectionData base;
     DequeKind kind;
     MemoryArena *arena;
     ElementLayout layout;
     DequeNode *headNode;
     DequeNode *tailNode;
-} Deque;
+};
 
-Deque *ArrayDeque_newLayout(ElementLayout layout, bytes initialCapacity, MemoryArena *arena);
-Deque *LinkedDeque_newLayout(ElementLayout layout, MemoryArena *arena);
+static inline Deque Deque_zero()
+{
+    Deque d;
+    d.id = 0;
+    d.pointer = nullptr;
+    return d;
+}
+
+Deque ArrayDeque_newLayout(ElementLayout layout, bytes initialCapacity, MemoryArena *arena);
+Deque LinkedDeque_newLayout(ElementLayout layout, MemoryArena *arena);
 
 #define ArrayDeque_ctor_1(T)             ArrayDeque_newLayout(ElementLayout_of(T), ARRAY_DEQUE_DEFAULT_CAPACITY, Re_arena())
 #define ArrayDeque_ctor_2(T, cap)        ArrayDeque_newLayout(ElementLayout_of(T), (cap), Re_arena())
@@ -87,44 +95,48 @@ Deque *LinkedDeque_newLayout(ElementLayout layout, MemoryArena *arena);
 
 #define Deque(...)                       ArrayDeque(__VA_ARGS__)
 
-bool ArrayDeque_isArrayDeque(const Deque *self);
-bool LinkedDeque_isLinkedDeque(const Deque *self);
+bool ArrayDeque_isArrayDeque(Deque self);
+bool LinkedDeque_isLinkedDeque(Deque self);
 
-bool Deque_addFirstBytes(Deque *self, const_any elem, bytes elemBytes);
-bool Deque_addLastBytes(Deque *self, const_any elem, bytes elemBytes);
-any Deque_emplaceFirst(Deque *self);
-any Deque_emplaceLast(Deque *self);
-any Deque_peekFirst(const Deque *self);
-any Deque_peekLast(const Deque *self);
-bool Deque_peekFirstCopyOut(const Deque *self, any dest, bytes elemBytes, string typeName);
-bool Deque_peekLastCopyOut(const Deque *self, any dest, bytes elemBytes, string typeName);
-bool Deque_removeFirst(Deque *self);
-bool Deque_removeLast(Deque *self);
-bool Deque_popFirstCopyOut(Deque *self, any dest, bytes elemBytes, string typeName);
-bool Deque_popLastCopyOut(Deque *self, any dest, bytes elemBytes, string typeName);
-any Deque_get(const Deque *self, bytes index);
-bool Deque_copyOut(const Deque *self, bytes index, any dest, bytes elemBytes, string typeName);
-fn Deque_clear(Deque *self);
-bool Deque_reserve(Deque *self, bytes minCapacity);
-fn Deque_free(Deque *self);
+bool Deque_addFirstBytes(Deque self, const_any elem, bytes elemBytes);
+bool Deque_addLastBytes(Deque self, const_any elem, bytes elemBytes);
+any Deque_emplaceFirst(Deque self);
+any Deque_emplaceLast(Deque self);
+any Deque_peekFirst(Deque self);
+any Deque_peekLast(Deque self);
+bool Deque_peekFirstCopyOut(Deque self, any dest, bytes elemBytes, string typeName);
+bool Deque_peekLastCopyOut(Deque self, any dest, bytes elemBytes, string typeName);
+bool Deque_removeFirst(Deque self);
+bool Deque_removeLast(Deque self);
+bool Deque_popFirstCopyOut(Deque self, any dest, bytes elemBytes, string typeName);
+bool Deque_popLastCopyOut(Deque self, any dest, bytes elemBytes, string typeName);
+any Deque_get(Deque self, bytes index);
+bool Deque_copyOut(Deque self, bytes index, any dest, bytes elemBytes, string typeName);
+fn Deque_clear(Deque self);
+bool Deque_reserve(Deque self, bytes minCapacity);
+fn Deque_releaseBacking(Deque self);
+#define Deque_free(obj) ({ \
+    Deque_releaseBacking(obj); \
+    Object_free(obj); \
+})
 
-bytes Deque_count(const Deque *self);
-bytes Deque_size(const Deque *self);
-bytes Deque_length(const Deque *self);
-bytes Deque_capacity(const Deque *self);
-bool Deque_isEmpty(const Deque *self);
-bytes Deque_stride(const Deque *self);
-string Deque_typeName(const Deque *self);
-DequeKind Deque_kind(const Deque *self);
-string Deque_kindName(const Deque *self);
-MemoryArena *Deque_arena(const Deque *self);
-ElementLayout Deque_layout(const Deque *self);
+bytes Deque_count(Deque self);
+bytes Deque_size(Deque self);
+bytes Deque_length(Deque self);
+bytes Deque_capacity(Deque self);
+bool Deque_isEmpty(Deque self);
+bytes Deque_stride(Deque self);
+string Deque_typeName(Deque self);
+DequeKind Deque_kind(Deque self);
+string Deque_kindName(Deque self);
+MemoryArena *Deque_arena(Deque self);
+ElementLayout Deque_layout(Deque self);
 
 ;;TEST
-u64 Deque_exhaustionCount(const Deque *self);
+u64 Deque_exhaustionCount(Deque self);
 
-fn Deque_toString(const Deque *self, utf8 *dest, bytes cap, bool *outTruncated);
-fn Deque_toStringStruct(const Deque *self, utf8 *dest, bytes cap, bool *outTruncated);
+fn Deque_toString(Deque self, utf8 *dest, bytes cap, bool *outTruncated);
+fn Deque_toStringStruct(Deque self, utf8 *dest, bytes cap, bool *outTruncated);
 
 #define Deque_addFirst(deque, val)                                           \
     ({                                                                       \

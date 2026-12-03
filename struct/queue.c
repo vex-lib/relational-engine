@@ -90,148 +90,145 @@ static inline fn QNode_setPads(QueueNode *n)
 }
 
 ;;GETTER
-static inline QueueNode *Q_headNode(const Queue *q)
+static inline QueueNode *Q_headNode(const QueueData *q)
 {
     return (*q).headNode;
 }
 
 ;;GETTER
-static inline QueueNode *Q_tailNode(const Queue *q)
+static inline QueueNode *Q_tailNode(const QueueData *q)
 {
     return (*q).tailNode;
 }
 
 ;;GETTER
-QueueKind Queue_kind(const Queue *self)
+static inline QueueKind q_kind(const QueueData *self)
 {
-    if(!self)
-        return QUEUE_KIND_UNKNOWN;
-
     return (*self).kind;
 }
 
 ;;GETTER
-MemoryArena *Queue_arena(const Queue *self)
+static inline MemoryArena *q_arena(const QueueData *self)
 {
-    if(!self)
-        return nullptr;
-
     return (*self).arena;
 }
 
 ;;GETTER
-ElementLayout Queue_layout(const Queue *self)
+static inline ElementLayout q_layout(const QueueData *self)
 {
-    if(!self)
-        return ElementLayout_make(0, 0, nullptr);
-
     return (*self).layout;
 }
 
+;;GETTER
+static inline bytes q_stride(const QueueData *self)
+{
+    return ElementLayout_stride((*self).layout);
+}
+
 ;;SETTER
-static inline fn Q_setKind(Queue *q, QueueKind kind)
+static inline fn Q_setKind(QueueData *q, QueueKind kind)
 {
     (*q).kind = kind;
 }
 
 ;;SETTER
-static inline fn Q_setArena(Queue *q, MemoryArena *arena)
+static inline fn Q_setArena(QueueData *q, MemoryArena *arena)
 {
     (*q).arena = arena;
 }
 
 ;;SETTER
-static inline fn Q_setLayout(Queue *q, ElementLayout layout)
+static inline fn Q_setLayout(QueueData *q, ElementLayout layout)
 {
     (*q).layout = layout;
 }
 
 ;;SETTER
-static inline fn Q_setHeadNode(Queue *q, QueueNode *node)
+static inline fn Q_setHeadNode(QueueData *q, QueueNode *node)
 {
     (*q).headNode = node;
 }
 
 ;;SETTER
-static inline fn Q_setTailNode(Queue *q, QueueNode *node)
+static inline fn Q_setTailNode(QueueData *q, QueueNode *node)
 {
     (*q).tailNode = node;
 }
 
 ;;GETTER
-static inline u32 QColl_activeCount(const Collection *c)
+static inline u32 QColl_activeCount(const CollectionData *c)
 {
     return (*c).activeCount;
 }
 
 ;;GETTER
-static inline u32 QColl_capacity(const Collection *c)
+static inline u32 QColl_capacity(const CollectionData *c)
 {
     return (*c).capacity;
 }
 
 ;;GETTER
-static inline u32 QColl_head(const Collection *c)
+static inline u32 QColl_head(const CollectionData *c)
 {
     return (*c).head;
 }
 
 ;;GETTER
-static inline u8 *QColl_data(const Collection *c)
+static inline u8 *QColl_data(const CollectionData *c)
 {
     return (*c).data;
 }
 
 ;;SETTER
-static inline fn QColl_setTypeId(Collection *c, u64 typeId)
+static inline fn QColl_setTypeId(CollectionData *c, u64 typeId)
 {
     (*c).typeId = typeId;
 }
 
 ;;SETTER
-static inline fn QColl_setActiveCount(Collection *c, u32 count)
+static inline fn QColl_setActiveCount(CollectionData *c, u32 count)
 {
     (*c).activeCount = count;
 }
 
 ;;SETTER
-static inline fn QColl_setElementClass(Collection *c, u32 cls)
+static inline fn QColl_setElementClass(CollectionData *c, u32 cls)
 {
     (*c).elementClass = cls;
 }
 
 ;;SETTER
-static inline fn QColl_setStride(Collection *c, u32 stride)
+static inline fn QColl_setStride(CollectionData *c, u32 stride)
 {
     (*c).stride = stride;
 }
 
 ;;SETTER
-static inline fn QColl_setCapacity(Collection *c, u32 cap)
+static inline fn QColl_setCapacity(CollectionData *c, u32 cap)
 {
     (*c).capacity = cap;
 }
 
 ;;SETTER
-static inline fn QColl_setHead(Collection *c, u32 head)
+static inline fn QColl_setHead(CollectionData *c, u32 head)
 {
     (*c).head = head;
 }
 
 ;;SETTER
-static inline fn QColl_setData(Collection *c, u8 *data)
+static inline fn QColl_setData(CollectionData *c, u8 *data)
 {
     (*c).data = data;
 }
 
 ;;SETTER
-static inline fn QColl_setExhaustionCount(Collection *c, u64 count)
+static inline fn QColl_setExhaustionCount(CollectionData *c, u64 count)
 {
     (*c).exhaustionCount = count;
 }
 
 ;;SETTER
-static inline fn QColl_setExhaustionReported(Collection *c, bool rep)
+static inline fn QColl_setExhaustionReported(CollectionData *c, bool rep)
 {
     (*c).exhaustionReported = rep;
 }
@@ -250,7 +247,7 @@ static fn formatWrite(utf8 *dest, bytes cap, bool *outTruncated, i32 needed)
         dest[0] = '\0';
 }
 
-static fn initQueueCollection(Collection *c, u64 typeId, bytes stride)
+static fn initQueueCollection(CollectionData *c, u64 typeId, bytes stride)
 {
     QColl_setTypeId(c, typeId);
     QColl_setActiveCount(c, 0);
@@ -263,9 +260,9 @@ static fn initQueueCollection(Collection *c, u64 typeId, bytes stride)
     QColl_setExhaustionReported(c, false);
 }
 
-static bool arrayQueueGrow(Queue *self, bytes minCapacity)
+static bool arrayQueueGrow(QueueData *self, bytes minCapacity)
 {
-    Collection *c = (Collection*) self;
+    CollectionData *c = (CollectionData*) self;
     u32 oldCap = QColl_capacity(c);
     bytes newCap = oldCap == 0 ? ARRAY_QUEUE_DEFAULT_CAPACITY : (bytes) oldCap;
 
@@ -276,26 +273,26 @@ static bool arrayQueueGrow(Queue *self, bytes minCapacity)
                 break;
             }
 
-            return Collection_reportExhaustion(c, 0);
+            return collection_reportExhaustion(c, 0);
         }
 
         newCap <<= 1u;
     }
 
     if(newCap > (bytes) UINT32_MAX)
-        return Collection_reportExhaustion(c, 0);
+        return collection_reportExhaustion(c, 0);
 
-    bytes stride = Queue_stride(self);
+    bytes stride = q_stride(self);
     bytes allocBytes = 0;
 
     if(ckd_mul(&allocBytes, newCap, stride))
-        return Collection_reportExhaustion(c, 0);
+        return collection_reportExhaustion(c, 0);
 
-    MemoryArena *arena = Queue_arena(self);
+    MemoryArena *arena = q_arena(self);
     u8 *newBuf = (u8*) Memory_alloc(TYPE_BYTE_ARRAY, arena, allocBytes);
 
     if(!newBuf)
-        return Collection_reportExhaustion(c, allocBytes);
+        return collection_reportExhaustion(c, allocBytes);
 
     u8 *oldBuf = QColl_data(c);
     u32 active = QColl_activeCount(c);
@@ -327,24 +324,24 @@ static bool arrayQueueGrow(Queue *self, bytes minCapacity)
 }
 
 ;;CONSTRUCTOR
-Queue *ArrayQueue_newLayout(ElementLayout layout, bytes initialCapacity, MemoryArena *arena)
+Queue ArrayQueue_newLayout(ElementLayout layout, bytes initialCapacity, MemoryArena *arena)
 {
     if(!ElementLayout_isValid(layout)) {
         THROW("ArrayQueue: invalid layout for '%s'", ElementLayout_typeName(layout));
 
-        return nullptr;
+        return Queue_zero();
     }
 
     if(initialCapacity > (bytes) UINT32_MAX) {
         THROW("ArrayQueue: initial capacity %zu overflows u32", initialCapacity);
 
-        return nullptr;
+        return Queue_zero();
     }
 
     MemoryArena *targetArena = arena ? arena : Re_arena();
 
     if(!targetArena)
-        return nullptr;
+        return Queue_zero();
 
     bytes stride = ElementLayout_stride(layout);
     bytes cap = initialCapacity;
@@ -353,15 +350,15 @@ Queue *ArrayQueue_newLayout(ElementLayout layout, bytes initialCapacity, MemoryA
     if(cap > 0 && ckd_mul(&allocBytes, cap, stride)) {
         THROW("ArrayQueue: initial allocation overflow");
 
-        return nullptr;
+        return Queue_zero();
     }
 
-    Queue *q = (Queue*) Memory_alloc(TYPE_ARRAY_QUEUE, targetArena, sizeof(Queue));
+    QueueData *q = (QueueData*) Memory_alloc(TYPE_ARRAY_QUEUE, targetArena, sizeof(QueueData));
 
     if(!q)
-        return nullptr;
+        return Queue_zero();
 
-    Collection *c = (Collection*) q;
+    CollectionData *c = (CollectionData*) q;
     initQueueCollection(c, TYPE_ARRAY_QUEUE, stride);
     Q_setKind(q, QUEUE_KIND_ARRAY);
     Q_setArena(q, targetArena);
@@ -375,36 +372,40 @@ Queue *ArrayQueue_newLayout(ElementLayout layout, bytes initialCapacity, MemoryA
         if(!buf) {
             MemoryArena_free(targetArena, q);
 
-            return nullptr;
+            return Queue_zero();
         }
 
         QColl_setData(c, buf);
         QColl_setCapacity(c, (u32) cap);
     }
 
-    return q;
+    Queue out;
+    out.id = TYPE_ARRAY_QUEUE;
+    out.pointer = q;
+
+    return out;
 }
 
 ;;CONSTRUCTOR
-Queue *LinkedQueue_newLayout(ElementLayout layout, MemoryArena *arena)
+Queue LinkedQueue_newLayout(ElementLayout layout, MemoryArena *arena)
 {
     if(!ElementLayout_isValid(layout)) {
         THROW("LinkedQueue: invalid layout for '%s'", ElementLayout_typeName(layout));
 
-        return nullptr;
+        return Queue_zero();
     }
 
     MemoryArena *targetArena = arena ? arena : Re_arena();
 
     if(!targetArena)
-        return nullptr;
+        return Queue_zero();
 
-    Queue *q = (Queue*) Memory_alloc(TYPE_LINKED_QUEUE, targetArena, sizeof(Queue));
+    QueueData *q = (QueueData*) Memory_alloc(TYPE_LINKED_QUEUE, targetArena, sizeof(QueueData));
 
     if(!q)
-        return nullptr;
+        return Queue_zero();
 
-    Collection *c = (Collection*) q;
+    CollectionData *c = (CollectionData*) q;
     initQueueCollection(c, TYPE_LINKED_QUEUE, ElementLayout_stride(layout));
     Q_setKind(q, QUEUE_KIND_LINKED);
     Q_setArena(q, targetArena);
@@ -412,35 +413,48 @@ Queue *LinkedQueue_newLayout(ElementLayout layout, MemoryArena *arena)
     Q_setHeadNode(q, nullptr);
     Q_setTailNode(q, nullptr);
 
-    return q;
+    Queue out;
+    out.id = TYPE_LINKED_QUEUE;
+    out.pointer = q;
+
+    return out;
 }
 
-bool ArrayQueue_isArrayQueue(const Queue *self)
+bool ArrayQueue_isArrayQueue(Queue selfHandle)
 {
-    return Queue_kind(self) == QUEUE_KIND_ARRAY;
+    QueueData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return false;
+
+    return q_kind(self) == QUEUE_KIND_ARRAY;
 }
 
-bool LinkedQueue_isLinkedQueue(const Queue *self)
+bool LinkedQueue_isLinkedQueue(Queue selfHandle)
 {
-    return Queue_kind(self) == QUEUE_KIND_LINKED;
+    QueueData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return false;
+
+    return q_kind(self) == QUEUE_KIND_LINKED;
 }
 
-any Queue_emplace(Queue *self)
+any Queue_emplace(Queue selfHandle)
 {
-    if(!self)
+    QueueData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return nullptr;
 
-    Collection *c = (Collection*) self;
-    bytes stride = Queue_stride(self);
+    CollectionData *c = (CollectionData*) self;
+    bytes stride = q_stride(self);
     u32 active = QColl_activeCount(c);
 
     if(active == UINT32_MAX) {
-        (discard) Collection_reportExhaustion(c, 0);
+        (discard) collection_reportExhaustion(c, 0);
 
         return nullptr;
     }
 
-    if(Queue_kind(self) == QUEUE_KIND_ARRAY) {
+    if(q_kind(self) == QUEUE_KIND_ARRAY) {
         u32 cap = QColl_capacity(c);
 
         if(active >= cap) {
@@ -459,12 +473,12 @@ any Queue_emplace(Queue *self)
         return slot;
     }
 
-    if(Queue_kind(self) == QUEUE_KIND_LINKED) {
+    if(q_kind(self) == QUEUE_KIND_LINKED) {
         bytes nodeBytes = sizeof(QueueNode) + stride;
-        QueueNode *node = (QueueNode*) Memory_alloc(TYPE_LINKED_NODE, Queue_arena(self), nodeBytes);
+        QueueNode *node = (QueueNode*) Memory_alloc(TYPE_LINKED_NODE, q_arena(self), nodeBytes);
 
         if(!node) {
-            (discard) Collection_reportExhaustion(c, nodeBytes);
+            (discard) collection_reportExhaustion(c, nodeBytes);
 
             return nullptr;
         }
@@ -490,19 +504,20 @@ any Queue_emplace(Queue *self)
     return nullptr;
 }
 
-bool Queue_pushBytes(Queue *self, const_any elem, bytes elemBytes)
+bool Queue_pushBytes(Queue selfHandle, const_any elem, bytes elemBytes)
 {
-    if(!self || !elem)
+    QueueData *self = selfHandle.pointer;
+    if(!self || self == FREED || !elem)
         return false;
 
-    if(elemBytes != Queue_stride(self)) {
+    if(elemBytes != q_stride(self)) {
         THROW("Queue_push: element width %zu does not match '%s' stride %zu",
-              elemBytes, Queue_typeName(self), Queue_stride(self));
+              elemBytes, ElementLayout_typeName(q_layout(self)), q_stride(self));
 
         return false;
     }
 
-    any slot = Queue_emplace(self);
+    any slot = Queue_emplace(selfHandle);
 
     if(!slot)
         return false;
@@ -513,26 +528,27 @@ bool Queue_pushBytes(Queue *self, const_any elem, bytes elemBytes)
 }
 
 ;;HOTCODE
-any Queue_peek(const Queue *self)
+any Queue_peek(Queue selfHandle)
 {
-    if(!self)
+    QueueData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return nullptr;
 
-    const Collection *c = (const Collection*) self;
+    const CollectionData *c = (const CollectionData*) self;
 
     if(QColl_activeCount(c) == 0)
         return nullptr;
 
-    if(Queue_kind(self) == QUEUE_KIND_ARRAY) {
+    if(q_kind(self) == QUEUE_KIND_ARRAY) {
         u8 *buf = QColl_data(c);
 
         if(!buf)
             return nullptr;
 
-        return buf + ((bytes) QColl_head(c) * Queue_stride(self));
+        return buf + ((bytes) QColl_head(c) * q_stride(self));
     }
 
-    if(Queue_kind(self) == QUEUE_KIND_LINKED) {
+    if(q_kind(self) == QUEUE_KIND_LINKED) {
         QueueNode *head = Q_headNode(self);
 
         if(!head)
@@ -544,20 +560,21 @@ any Queue_peek(const Queue *self)
     return nullptr;
 }
 
-bool Queue_peekCopyOut(const Queue *self, any dest, bytes elemBytes, string typeName)
+bool Queue_peekCopyOut(Queue selfHandle, any dest, bytes elemBytes, string typeName)
 {
-    if(!self || !dest)
+    QueueData *self = selfHandle.pointer;
+    if(!self || self == FREED || !dest)
         return false;
 
-    if(elemBytes != Queue_stride(self)) {
+    if(elemBytes != q_stride(self)) {
         THROW("Queue_peekAs: width %zu for '%s' does not match '%s' stride %zu",
               elemBytes, typeName ? typeName : "unknown",
-              Queue_typeName(self), Queue_stride(self));
+              ElementLayout_typeName(q_layout(self)), q_stride(self));
 
         return false;
     }
 
-    any front = Queue_peek(self);
+    any front = Queue_peek(selfHandle);
 
     if(!front)
         return false;
@@ -567,28 +584,29 @@ bool Queue_peekCopyOut(const Queue *self, any dest, bytes elemBytes, string type
     return true;
 }
 
-bool Queue_popCopyOut(Queue *self, any dest, bytes elemBytes, string typeName)
+bool Queue_popCopyOut(Queue selfHandle, any dest, bytes elemBytes, string typeName)
 {
-    if(!self)
+    QueueData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return false;
 
-    if(dest && elemBytes != Queue_stride(self)) {
+    if(dest && elemBytes != q_stride(self)) {
         THROW("Queue_popAs: width %zu for '%s' does not match '%s' stride %zu",
               elemBytes, typeName ? typeName : "unknown",
-              Queue_typeName(self), Queue_stride(self));
+              ElementLayout_typeName(q_layout(self)), q_stride(self));
 
         return false;
     }
 
-    Collection *c = (Collection*) self;
+    CollectionData *c = (CollectionData*) self;
     u32 active = QColl_activeCount(c);
 
     if(active == 0)
         return false;
 
-    bytes stride = Queue_stride(self);
+    bytes stride = q_stride(self);
 
-    if(Queue_kind(self) == QUEUE_KIND_ARRAY) {
+    if(q_kind(self) == QUEUE_KIND_ARRAY) {
         u32 cap = QColl_capacity(c);
         u32 head = QColl_head(c);
         u8 *buf = QColl_data(c);
@@ -610,7 +628,7 @@ bool Queue_popCopyOut(Queue *self, any dest, bytes elemBytes, string typeName)
         return true;
     }
 
-    if(Queue_kind(self) == QUEUE_KIND_LINKED) {
+    if(q_kind(self) == QUEUE_KIND_LINKED) {
         QueueNode *head = Q_headNode(self);
 
         if(!head)
@@ -626,7 +644,7 @@ bool Queue_popCopyOut(Queue *self, any dest, bytes elemBytes, string typeName)
             Q_setTailNode(self, nullptr);
 
         QColl_setActiveCount(c, active - 1u);
-        MemoryArena_free(Queue_arena(self), head);
+        MemoryArena_free(q_arena(self), head);
 
         return true;
     }
@@ -634,24 +652,25 @@ bool Queue_popCopyOut(Queue *self, any dest, bytes elemBytes, string typeName)
     return false;
 }
 
-bool Queue_pop(Queue *self)
+bool Queue_pop(Queue selfHandle)
 {
-    return Queue_popCopyOut(self, nullptr, 0, nullptr);
+    return Queue_popCopyOut(selfHandle, nullptr, 0, nullptr);
 }
 
 ;;HOTCODE
-any Queue_get(const Queue *self, bytes index)
+any Queue_get(Queue selfHandle, bytes index)
 {
-    if(!self)
+    QueueData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return nullptr;
 
-    const Collection *c = (const Collection*) self;
+    const CollectionData *c = (const CollectionData*) self;
     u32 active = QColl_activeCount(c);
 
     if(index >= (bytes) active)
         return nullptr;
 
-    if(Queue_kind(self) == QUEUE_KIND_ARRAY) {
+    if(q_kind(self) == QUEUE_KIND_ARRAY) {
         u32 cap = QColl_capacity(c);
         u8 *buf = QColl_data(c);
 
@@ -660,10 +679,10 @@ any Queue_get(const Queue *self, bytes index)
 
         bytes phys = ((bytes) QColl_head(c) + index) % (bytes) cap;
 
-        return buf + (phys * Queue_stride(self));
+        return buf + (phys * q_stride(self));
     }
 
-    if(Queue_kind(self) == QUEUE_KIND_LINKED) {
+    if(q_kind(self) == QUEUE_KIND_LINKED) {
         QueueNode *cur = Q_headNode(self);
         bytes i = 0;
 
@@ -681,20 +700,21 @@ any Queue_get(const Queue *self, bytes index)
     return nullptr;
 }
 
-bool Queue_copyOut(const Queue *self, bytes index, any dest, bytes elemBytes, string typeName)
+bool Queue_copyOut(Queue selfHandle, bytes index, any dest, bytes elemBytes, string typeName)
 {
-    if(!self || !dest)
+    QueueData *self = selfHandle.pointer;
+    if(!self || self == FREED || !dest)
         return false;
 
-    if(elemBytes != Queue_stride(self)) {
+    if(elemBytes != q_stride(self)) {
         THROW("Queue_getAs: width %zu for '%s' does not match '%s' stride %zu",
               elemBytes, typeName ? typeName : "unknown",
-              Queue_typeName(self), Queue_stride(self));
+              ElementLayout_typeName(q_layout(self)), q_stride(self));
 
         return false;
     }
 
-    any slot = Queue_get(self, index);
+    any slot = Queue_get(selfHandle, index);
 
     if(!slot)
         return false;
@@ -704,15 +724,16 @@ bool Queue_copyOut(const Queue *self, bytes index, any dest, bytes elemBytes, st
     return true;
 }
 
-fn Queue_clear(Queue *self)
+fn Queue_clear(Queue selfHandle)
 {
-    if(!self)
+    QueueData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return;
 
-    Collection *c = (Collection*) self;
+    CollectionData *c = (CollectionData*) self;
 
-    if(Queue_kind(self) == QUEUE_KIND_LINKED) {
-        MemoryArena *arena = Queue_arena(self);
+    if(q_kind(self) == QUEUE_KIND_LINKED) {
+        MemoryArena *arena = q_arena(self);
         QueueNode *cur = Q_headNode(self);
 
         while(cur) {
@@ -729,18 +750,19 @@ fn Queue_clear(Queue *self)
     QColl_setHead(c, 0);
 }
 
-bool Queue_reserve(Queue *self, bytes minCapacity)
+bool Queue_reserve(Queue selfHandle, bytes minCapacity)
 {
-    if(!self)
+    QueueData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return false;
 
-    if(Queue_kind(self) == QUEUE_KIND_LINKED)
+    if(q_kind(self) == QUEUE_KIND_LINKED)
         return true;
 
-    if(Queue_kind(self) != QUEUE_KIND_ARRAY)
+    if(q_kind(self) != QUEUE_KIND_ARRAY)
         return false;
 
-    Collection *c = (Collection*) self;
+    CollectionData *c = (CollectionData*) self;
 
     if(minCapacity <= (bytes) QColl_capacity(c))
         return true;
@@ -749,17 +771,18 @@ bool Queue_reserve(Queue *self, bytes minCapacity)
 }
 
 ;;DECONSTRUCT
-fn Queue_free(Queue *self)
+fn Queue_releaseBacking(Queue selfHandle)
 {
-    if(!self)
+    QueueData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return;
 
-    MemoryArena *arena = Queue_arena(self);
-    Collection *c = (Collection*) self;
+    MemoryArena *arena = q_arena(self);
+    CollectionData *c = (CollectionData*) self;
 
-    if(Queue_kind(self) == QUEUE_KIND_LINKED) {
-        Queue_clear(self);
-    } else if(Queue_kind(self) == QUEUE_KIND_ARRAY) {
+    if(q_kind(self) == QUEUE_KIND_LINKED) {
+        Queue_clear(selfHandle);
+    } else if(q_kind(self) == QUEUE_KIND_ARRAY) {
         u8 *buf = QColl_data(c);
 
         if(buf) {
@@ -767,63 +790,75 @@ fn Queue_free(Queue *self)
             QColl_setData(c, nullptr);
         }
     }
-
-    MemoryArena_free(arena, self);
 }
 
-bytes Queue_count(const Queue *self)
+bytes Queue_count(Queue selfHandle)
 {
-    if(!self)
+    QueueData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return 0;
 
-    return (bytes) QColl_activeCount((const Collection*) self);
+    return (bytes) QColl_activeCount((const CollectionData*) self);
 }
 
-bytes Queue_size(const Queue *self)
+bytes Queue_size(Queue selfHandle)
 {
-    return Queue_count(self);
+    return Queue_count(selfHandle);
 }
 
-bytes Queue_length(const Queue *self)
+bytes Queue_length(Queue selfHandle)
 {
-    return Queue_count(self);
+    return Queue_count(selfHandle);
 }
 
-bytes Queue_capacity(const Queue *self)
+bytes Queue_capacity(Queue selfHandle)
 {
-    if(!self)
+    QueueData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return 0;
 
-    if(Queue_kind(self) == QUEUE_KIND_LINKED)
-        return Queue_count(self);
+    if(q_kind(self) == QUEUE_KIND_LINKED)
+        return Queue_count(selfHandle);
 
-    return (bytes) QColl_capacity((const Collection*) self);
+    return (bytes) QColl_capacity((const CollectionData*) self);
 }
 
-bool Queue_isEmpty(const Queue *self)
+bool Queue_isEmpty(Queue selfHandle)
 {
-    return Queue_count(self) == 0;
+    return Queue_count(selfHandle) == 0;
 }
 
-bytes Queue_stride(const Queue *self)
+bytes Queue_stride(Queue selfHandle)
 {
-    if(!self)
+    QueueData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return 0;
 
-    return ElementLayout_stride(Queue_layout(self));
+    return q_stride(self);
 }
 
-string Queue_typeName(const Queue *self)
+string Queue_typeName(Queue selfHandle)
 {
-    if(!self)
+    QueueData *self = selfHandle.pointer;
+    if(!self || self == FREED)
         return "nullptr";
 
-    return ElementLayout_typeName(Queue_layout(self));
+    return ElementLayout_typeName(q_layout(self));
 }
 
-string Queue_kindName(const Queue *self)
+;;GETTER
+QueueKind Queue_kind(Queue selfHandle)
 {
-    QueueKind k = Queue_kind(self);
+    QueueData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return QUEUE_KIND_UNKNOWN;
+
+    return (*self).kind;
+}
+
+string Queue_kindName(Queue selfHandle)
+{
+    QueueKind k = Queue_kind(selfHandle);
 
     if(k == QUEUE_KIND_ARRAY)
         return "ArrayQueue";
@@ -834,16 +869,37 @@ string Queue_kindName(const Queue *self)
     return "UnknownQueue";
 }
 
-;;TEST
-u64 Queue_exhaustionCount(const Queue *self)
+;;GETTER
+MemoryArena *Queue_arena(Queue selfHandle)
 {
-    if(!self)
-        return 0;
+    QueueData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return nullptr;
 
-    return Collection_exhaustionCount((const Collection*) self);
+    return (*self).arena;
 }
 
-fn Queue_toString(const Queue *self, utf8 *dest, bytes cap, bool *outTruncated)
+;;GETTER
+ElementLayout Queue_layout(Queue selfHandle)
+{
+    QueueData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return ElementLayout_make(0, 0, nullptr);
+
+    return (*self).layout;
+}
+
+;;TEST
+u64 Queue_exhaustionCount(Queue selfHandle)
+{
+    QueueData *self = selfHandle.pointer;
+    if(!self || self == FREED)
+        return 0;
+
+    return collection_exhaustionCount((const CollectionData*) self);
+}
+
+fn Queue_toString(Queue selfHandle, utf8 *dest, bytes cap, bool *outTruncated)
 {
     if(!dest || cap == 0) {
         if(outTruncated)
@@ -852,7 +908,8 @@ fn Queue_toString(const Queue *self, utf8 *dest, bytes cap, bool *outTruncated)
         return;
     }
 
-    if(!self) {
+    QueueData *self = selfHandle.pointer;
+    if(!self || self == FREED) {
         i32 needed = snprintf(dest, cap, "Queue(nullptr)");
         formatWrite(dest, cap, outTruncated, needed);
 
@@ -860,14 +917,14 @@ fn Queue_toString(const Queue *self, utf8 *dest, bytes cap, bool *outTruncated)
     }
 
     i32 needed = snprintf(dest, cap, "%s<%s>(count=%zu, capacity=%zu)",
-                          Queue_kindName(self),
-                          Queue_typeName(self),
-                          Queue_count(self),
-                          Queue_capacity(self));
+                          Queue_kindName(selfHandle),
+                          Queue_typeName(selfHandle),
+                          Queue_count(selfHandle),
+                          Queue_capacity(selfHandle));
     formatWrite(dest, cap, outTruncated, needed);
 }
 
-fn Queue_toStringStruct(const Queue *self, utf8 *dest, bytes cap, bool *outTruncated)
+fn Queue_toStringStruct(Queue selfHandle, utf8 *dest, bytes cap, bool *outTruncated)
 {
     if(!dest || cap == 0) {
         if(outTruncated)
@@ -876,7 +933,8 @@ fn Queue_toStringStruct(const Queue *self, utf8 *dest, bytes cap, bool *outTrunc
         return;
     }
 
-    if(!self) {
+    QueueData *self = selfHandle.pointer;
+    if(!self || self == FREED) {
         i32 needed = snprintf(dest, cap, "Queue{nullptr}");
         formatWrite(dest, cap, outTruncated, needed);
 
@@ -885,11 +943,11 @@ fn Queue_toStringStruct(const Queue *self, utf8 *dest, bytes cap, bool *outTrunc
 
     i32 needed = snprintf(dest, cap,
                           "Queue{kind=%s, type=%s, stride=%zu, count=%zu, capacity=%zu, exhausted=%llu}",
-                          Queue_kindName(self),
-                          Queue_typeName(self),
-                          Queue_stride(self),
-                          Queue_count(self),
-                          Queue_capacity(self),
-                          (u64) Queue_exhaustionCount(self));
+                          Queue_kindName(selfHandle),
+                          Queue_typeName(selfHandle),
+                          Queue_stride(selfHandle),
+                          Queue_count(selfHandle),
+                          Queue_capacity(selfHandle),
+                          (u64) Queue_exhaustionCount(selfHandle));
     formatWrite(dest, cap, outTruncated, needed);
 }

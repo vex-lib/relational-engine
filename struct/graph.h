@@ -39,24 +39,24 @@ typedef enum GraphKind {
     GRAPH_KIND_LINKED = 2,
 } GraphKind;
 
-typedef struct Graph Graph;
+typedef struct GraphData GraphData;
 
 typedef fn (*GraphEdgeVisitFn)(u32 from, u32 to, any edgePayload, bytes index, any userdata);
 
-typedef u32 (*GraphAddVertexBytesFn)(Graph *self, const_any vertex, bytes vertexBytes);
-typedef any (*GraphEmplaceVertexFn)(Graph *self, u32 *outId);
-typedef any (*GraphVertexFn)(const Graph *self, u32 id);
-typedef bool (*GraphWriteVertexBytesFn)(Graph *self, u32 id, const_any vertex, bytes vertexBytes);
-typedef bool (*GraphAddEdgeBytesFn)(Graph *self, u32 from, u32 to, const_any edge, bytes edgeBytes);
-typedef any (*GraphEdgeFn)(const Graph *self, u32 from, u32 to);
-typedef bool (*GraphRemoveEdgeFn)(Graph *self, u32 from, u32 to);
-typedef bytes (*GraphOutDegreeFn)(const Graph *self, u32 from);
-typedef fn (*GraphForEachEdgeFn)(Graph *self, u32 from, GraphEdgeVisitFn visit, any userdata);
-typedef List *(*GraphNeighborsFn)(const Graph *self, u32 from);
-typedef fn (*GraphClearFn)(Graph *self);
-typedef bytes (*GraphVertexCountFn)(const Graph *self);
-typedef bytes (*GraphEdgeCountFn)(const Graph *self);
-typedef fn (*GraphDestroyFn)(Graph *self);
+typedef u32 (*GraphAddVertexBytesFn)(GraphData *self, const_any vertex, bytes vertexBytes);
+typedef any (*GraphEmplaceVertexFn)(GraphData *self, u32 *outId);
+typedef any (*GraphVertexFn)(const GraphData *self, u32 id);
+typedef bool (*GraphWriteVertexBytesFn)(GraphData *self, u32 id, const_any vertex, bytes vertexBytes);
+typedef bool (*GraphAddEdgeBytesFn)(GraphData *self, u32 from, u32 to, const_any edge, bytes edgeBytes);
+typedef any (*GraphEdgeFn)(const GraphData *self, u32 from, u32 to);
+typedef bool (*GraphRemoveEdgeFn)(GraphData *self, u32 from, u32 to);
+typedef bytes (*GraphOutDegreeFn)(const GraphData *self, u32 from);
+typedef fn (*GraphForEachEdgeFn)(GraphData *self, u32 from, GraphEdgeVisitFn visit, any userdata);
+typedef List (*GraphNeighborsFn)(const GraphData *self, u32 from);
+typedef fn (*GraphClearFn)(GraphData *self);
+typedef bytes (*GraphVertexCountFn)(const GraphData *self);
+typedef bytes (*GraphEdgeCountFn)(const GraphData *self);
+typedef fn (*GraphDestroyFn)(GraphData *self);
 
 /**
  * Polymorphic dispatch table implemented by every concrete Graph backing.
@@ -108,53 +108,65 @@ typedef struct GraphOps {
  * ElementLayout edgeLayout   - compile-time-captured edge payload layout
  */
 ;;CLASSNAME("Graph")
-typedef struct Graph {
-    Collection collection;
+CLASS(Graph) {
+    CollectionData base;
     const GraphOps *ops;
     MemoryArena *arena;
     ElementLayout vertexLayout;
     ElementLayout edgeLayout;
-} Graph;
+};
 
-bool Graph_initBase(Graph *self, u64 typeId, const GraphOps *ops,
+static inline Graph Graph_zero()
+{
+    Graph g;
+    g.id = 0;
+    g.pointer = nullptr;
+    return g;
+}
+
+bool Graph_initBase(GraphData *self, u64 typeId, const GraphOps *ops,
                     ElementLayout vertexLayout, ElementLayout edgeLayout, MemoryArena *arena);
 
-u32 Graph_addVertexBytes(Graph *self, const_any vertex, bytes vertexBytes);
-any Graph_emplaceVertex(Graph *self, u32 *outId);
-any Graph_vertex(const Graph *self, u32 id);
-bool Graph_vertexCopyOut(const Graph *self, u32 id, any dest, bytes vertexBytes, string typeName);
-bool Graph_setVertexBytes(Graph *self, u32 id, const_any vertex, bytes vertexBytes);
-bool Graph_addEdgeBytes(Graph *self, u32 from, u32 to, const_any edge, bytes edgeBytes);
-bool Graph_addBiEdgeBytes(Graph *self, u32 a, u32 b, const_any edge, bytes edgeBytes);
-any Graph_edge(const Graph *self, u32 from, u32 to);
-bool Graph_edgeCopyOut(const Graph *self, u32 from, u32 to, any dest, bytes edgeBytes, string typeName);
-bool Graph_hasEdge(const Graph *self, u32 from, u32 to);
-bool Graph_removeEdge(Graph *self, u32 from, u32 to);
-bytes Graph_outDegree(const Graph *self, u32 from);
-fn Graph_forEachEdge(Graph *self, u32 from, GraphEdgeVisitFn visit, any userdata);
-List *Graph_neighbors(const Graph *self, u32 from);
-fn Graph_clear(Graph *self);
-fn Graph_free(Graph *self);
+u32 Graph_addVertexBytes(Graph self, const_any vertex, bytes vertexBytes);
+any Graph_emplaceVertex(Graph self, u32 *outId);
+any Graph_vertex(Graph self, u32 id);
+bool Graph_vertexCopyOut(Graph self, u32 id, any dest, bytes vertexBytes, string typeName);
+bool Graph_setVertexBytes(Graph self, u32 id, const_any vertex, bytes vertexBytes);
+bool Graph_addEdgeBytes(Graph self, u32 from, u32 to, const_any edge, bytes edgeBytes);
+bool Graph_addBiEdgeBytes(Graph self, u32 a, u32 b, const_any edge, bytes edgeBytes);
+any Graph_edge(Graph self, u32 from, u32 to);
+bool Graph_edgeCopyOut(Graph self, u32 from, u32 to, any dest, bytes edgeBytes, string typeName);
+bool Graph_hasEdge(Graph self, u32 from, u32 to);
+bool Graph_removeEdge(Graph self, u32 from, u32 to);
+bytes Graph_outDegree(Graph self, u32 from);
+fn Graph_forEachEdge(Graph self, u32 from, GraphEdgeVisitFn visit, any userdata);
+List Graph_neighbors(Graph self, u32 from);
+fn Graph_clear(Graph self);
+fn Graph_releaseBacking(Graph self);
+#define Graph_free(obj) ({ \
+    Graph_releaseBacking(obj); \
+    Object_free(obj); \
+})
 
-bytes Graph_vertexCount(const Graph *self);
-bytes Graph_edgeCount(const Graph *self);
-bool Graph_isEmpty(const Graph *self);
-bytes Graph_vertexStride(const Graph *self);
-bytes Graph_edgeStride(const Graph *self);
-string Graph_vertexTypeName(const Graph *self);
-string Graph_edgeTypeName(const Graph *self);
-GraphKind Graph_kind(const Graph *self);
-string Graph_kindName(const Graph *self);
-MemoryArena *Graph_arena(const Graph *self);
-const GraphOps *Graph_ops(const Graph *self);
-ElementLayout Graph_vertexLayout(const Graph *self);
-ElementLayout Graph_edgeLayout(const Graph *self);
+bytes Graph_vertexCount(Graph self);
+bytes Graph_edgeCount(Graph self);
+bool Graph_isEmpty(Graph self);
+bytes Graph_vertexStride(Graph self);
+bytes Graph_edgeStride(Graph self);
+string Graph_vertexTypeName(Graph self);
+string Graph_edgeTypeName(Graph self);
+GraphKind Graph_kind(Graph self);
+string Graph_kindName(Graph self);
+MemoryArena *Graph_arena(Graph self);
+const GraphOps *Graph_ops(Graph self);
+ElementLayout Graph_vertexLayout(Graph self);
+ElementLayout Graph_edgeLayout(Graph self);
 
 ;;TEST
-u64 Graph_exhaustionCount(const Graph *self);
+u64 Graph_exhaustionCount(Graph self);
 
-fn Graph_toString(const Graph *self, utf8 *dest, bytes cap, bool *outTruncated);
-fn Graph_toStringStruct(const Graph *self, utf8 *dest, bytes cap, bool *outTruncated);
+fn Graph_toString(Graph self, utf8 *dest, bytes cap, bool *outTruncated);
+fn Graph_toStringStruct(Graph self, utf8 *dest, bytes cap, bool *outTruncated);
 
 fn GraphOps_setKind(GraphOps *ops, GraphKind kind);
 fn GraphOps_setKindName(GraphOps *ops, string kindName);

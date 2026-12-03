@@ -74,9 +74,9 @@ static bool is_log_header(const u8 *h) {
 
 /** Open a path and determine whether its leading bytes form a supported log header. */
 bool LogParser_isLogFile(string path) {
-    File *f = File_open(path, FILE_MODE_READ);
+    File f = File_open(path, FILE_MODE_READ);
 
-    if (!f) 
+    if (!f.pointer) 
         return false;
 
     u8 h[LOGPARSER_HEADER_BYTES];
@@ -92,9 +92,9 @@ bool LogParser_isLogFile(string path) {
 
 /** Return the number of complete records in a valid log, or -1 when its header cannot be read. */
 i64 LogParser_count(string path) {
-    File *f = File_open(path, FILE_MODE_READ);
+    File f = File_open(path, FILE_MODE_READ);
 
-    if (!f) 
+    if (!f.pointer) 
         return -1;
 
     i64 size = File_size(f);
@@ -124,9 +124,9 @@ i64 LogParser_parse(string path, LogRecordFn handler, any userdata) {
     if (!handler) 
         return -1;
 
-    File *f = File_open(path, FILE_MODE_READ);
+    File f = File_open(path, FILE_MODE_READ);
 
-    if (!f) 
+    if (!f.pointer) 
         return -1;
 
     u8 h[LOGPARSER_HEADER_BYTES];
